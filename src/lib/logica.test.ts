@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Item } from './tipos'
 import { alDiaDe, cambioAFuturo, cambioEstadoSerie, cambioParaUno, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
 import { AJUSTES, pasaAtajos, pasaFiltros, SIN_ATAJO, SIN_FILTROS } from './filtros'
-import { barajarPor, tamTitulo } from './formato'
+import { barajarPor, datosVerdes, tamTitulo } from './formato'
 import { aTitulo } from './tmdb'
 import { cartelera, combinarHistorial, vistosPersonales } from './lista'
 
@@ -51,6 +51,13 @@ it('la ficha compartida enseña lo que tú apuntaste en la tuya, sin pisar lo qu
   expect(cartelera([peli()], [mia])[0]).toMatchObject({ estado: 'pendiente', vistaPor: { f: 1 }, valoraciones: { f: 5 } })
   expect(cartelera([peli({ valoraciones: { f: 2 } })], [mia])[0].valoraciones).toEqual({ f: 2 })
   expect(vistosPersonales([mia, peli(), peli({ tmdbId: 3, personalDe: 'f' })])).toEqual(['movie_1'])
+})
+it('lo que no se ha estrenado no entra en el swipe hasta el día que sale', () => {
+  const entra = (fecha: string | null) => pasaAtajos(peli({ fecha }), 'ambos', [])
+  expect([dia(40), null, dia(-1)].map(entra)).toEqual([false, false, true])
+  const t = Date.now()
+  expect(datosVerdes({ fecha: dia(40), actualizadoEn: t })).toBe(true); expect(datosVerdes({ fecha: null, actualizadoEn: t })).toBe(true)
+  expect(datosVerdes({ fecha: dia(-90), actualizadoEn: t })).toBe(false); expect(datosVerdes({ fecha: dia(-90), actualizadoEn: t - 100 * 86400_000 })).toBe(true)
 })
 it('A futuro no entra en el swipe y vuelve a Pendientes sin perder lo visto', () => {
   for (const i of [peli({ vistaPor: { f: 1 } }), serie()]) {

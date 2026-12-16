@@ -4,6 +4,10 @@ export const DIA = 86_400_000
 export const aFecha = (iso: string) => { const [a, m, d] = iso.split('-').map(Number); return new Date(a, m - 1, d) }
 export const hoy = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }
 export const diasHasta = (iso: string) => Math.round((aFecha(iso).getTime() - hoy().getTime()) / DIA)
+/** Sin fecha en TMDB es que está anunciada y poco más. */
+export const estrenado = (t: { fecha: string | null }) => t.fecha !== null && diasHasta(t.fecha) <= 0
+/** Hasta un mes después del estreno, la fecha, la nota y la duración guardadas pueden estar sin cerrar. */
+export const datosVerdes = (t: { fecha: string | null; actualizadoEn: number }) => t.fecha === null || t.actualizadoEn < aFecha(t.fecha).getTime() + 30 * DIA
 
 const f = (o: Intl.DateTimeFormatOptions) => { const x = new Intl.DateTimeFormat('es-ES', o); return (d: Date) => x.format(d) }
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']

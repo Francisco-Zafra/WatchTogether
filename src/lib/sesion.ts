@@ -1,7 +1,7 @@
 import type { Ajustes, Destino, FiltrosAtajo, Item, Sesion, Tipo, TipoSesion, Titulo } from './tipos'
 import { intentar, leer, yo } from './almacen'
 import { nube } from './nube'
-import { barajar, barajarPor } from './formato'
+import { barajar, barajarPor, estrenado } from './formato'
 import { pasaAtajos, pasaTitulo, SIN_ATAJO } from './filtros'
 import { vistaSolo } from './series'
 import { vistosPersonales } from './lista'
@@ -48,7 +48,7 @@ export async function buscarSorpresas(n: number, tipo: TipoSesion, f: FiltrosAta
     // Criba rápida con lo que trae la lista; la duración se mira luego en el detalle.
     const ya = bolsa.get(r.id)
     if (ya) { ya.veces++; return }
-    if (fuera.has(r.id) || !r.poster) return
+    if (fuera.has(r.id) || !r.poster || !estrenado(r)) return
     if (f.some(x => (x.generosIn.length && !x.generosIn.some(g => r.generos.includes(g))) || x.generosOut.some(g => r.generos.includes(g)) || (x.notaMin !== null && r.nota < x.notaMin))) return
     bolsa.set(r.id, { ...r, parecidaA, veces: 1 })
   })

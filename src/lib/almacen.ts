@@ -3,7 +3,7 @@ import type { Ajustes, Item, Sesion, Usuario } from './tipos'
 import { nube, type Cuenta } from './nube'
 import { AJUSTES } from './filtros'
 import { detalle, ponerToken, tokenListo } from './tmdb'
-import { DIA } from './formato'
+import { datosVerdes, DIA } from './formato'
 import { alDiaDe, estadoPorTemporadas } from './series'
 import { cartelera, idPersonal, listaPersonal, rutaItem } from './lista'
 
@@ -127,12 +127,12 @@ export async function refrescar(i: Item, caduca: number) {
 }
 
 let hecho = false
-/** Una vez por apertura: las series en curso se miran a diario para que los avisos lleguen a tiempo. */
+/** Una vez por apertura: a diario, las series en curso (por los avisos) y lo que está por estrenar (para que entre en el swipe al salir). */
 async function refrescarSeries() {
   // (el token y los items llegan por separado)
   if (hecho || !estado.items || !tokenListo()) return
   hecho = true
-  for (const i of estado.items.filter(x => x.tipo === 'tv' && x.estado === 'viendo')) await refrescar(i, DIA)
+  for (const i of estado.items.filter(x => (x.tipo === 'tv' && x.estado === 'viendo') || (x.estado !== 'vista' && datosVerdes(x)))) await refrescar(i, DIA)
 }
 
 // ---------- Ajustes ----------

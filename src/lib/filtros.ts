@@ -1,6 +1,6 @@
 import type { Ajustes, Atajo, Estado, FiltrosAtajo, Item, Tipo, TipoSesion, Titulo } from './tipos'
 import { avance, personasQueVieron, proximo, temporadaNueva, emitidas } from './series'
-import { durChip, duracion, unir } from './formato'
+import { durChip, duracion, estrenado, unir } from './formato'
 
 // ---------- Pantalla principal ----------
 export type EstadoHoja = 'al_dia' | 'a_medias' | 'nueva' | 'terminada' | 'abandonada'
@@ -88,7 +88,7 @@ export function pasaTitulo(t: Titulo, f: FiltrosAtajo): boolean {
 export function pasaAtajos(i: Item, tipo: TipoSesion, filtros: FiltrosAtajo[]): boolean {
   if (i.personalDe) return false
   if (tipo !== 'ambos' && i.tipo !== tipo) return false
-  if (i.estado === 'vista' || i.estado === 'futuro') return false
+  if (i.estado === 'vista' || i.estado === 'futuro' || !estrenado(i)) return false
   const a = i.tipo === 'tv' ? avance(i) : null
   return filtros.every(f => pasaTitulo(i, f) && (i.tipo === 'movie' || !f.estadosSerie.length || (a !== null && f.estadosSerie.includes(a))))
 }
