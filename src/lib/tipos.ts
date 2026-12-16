@@ -1,6 +1,7 @@
 export type Tipo = 'movie' | 'tv'
-export type Estado = 'pendiente' | 'viendo' | 'vista'
-export type Destino = 'compartida' | 'personal'
+/** 'futuro': de los dos, guardada para más adelante. No entra en el swipe. */
+export type Estado = 'pendiente' | 'viendo' | 'vista' | 'futuro'
+export type Destino = 'compartida' | 'personal' | 'futuro'
 export type EstadoSerie = 'pendiente' | 'viendo' | 'al_dia' | 'terminada' | 'abandonada'
 
 export interface Proveedor { nombre: string; tipo: 'suscripcion' | 'alquiler' | 'compra' }

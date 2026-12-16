@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './tipos'
-import { alDiaDe, cambioEstadoSerie, cambioParaUno, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
+import { alDiaDe, cambioAFuturo, cambioEstadoSerie, cambioParaUno, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
 import { AJUSTES, pasaAtajos, pasaFiltros, SIN_ATAJO, SIN_FILTROS } from './filtros'
 import { barajarPor, tamTitulo } from './formato'
 import { aTitulo } from './tmdb'
@@ -51,6 +51,14 @@ it('la ficha compartida enseña lo que tú apuntaste en la tuya, sin pisar lo qu
   expect(cartelera([peli()], [mia])[0]).toMatchObject({ estado: 'pendiente', vistaPor: { f: 1 }, valoraciones: { f: 5 } })
   expect(cartelera([peli({ valoraciones: { f: 2 } })], [mia])[0].valoraciones).toEqual({ f: 2 })
   expect(vistosPersonales([mia, peli(), peli({ tmdbId: 3, personalDe: 'f' })])).toEqual(['movie_1'])
+})
+it('A futuro no entra en el swipe y vuelve a Pendientes sin perder lo visto', () => {
+  for (const i of [peli({ vistaPor: { f: 1 } }), serie()]) {
+    const g = { ...i, ...cambioAFuturo(i) }
+    expect(g.estado).toBe('futuro'); expect(pasaAtajos(g, 'ambos', [])).toBe(false); expect(cambioParaUno(g, 'e').estado).toBe('pendiente')
+    const v = { ...g, ...cambioVerJuntos(g) }
+    expect(v).toMatchObject({ estado: 'pendiente', vistaPor: i.vistaPor, temporadasPor: i.temporadasPor }); expect(pasaAtajos(v, 'ambos', [])).toBe(true)
+  }
 })
 it('al dejársela al otro, el estado es el suyo', () => {
   const deFran = peli({ estado: 'vista', vistaEn: 1, vistaPor: { f: 1 } })

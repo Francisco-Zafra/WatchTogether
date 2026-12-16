@@ -3,7 +3,7 @@ import { nube } from './nube'
 import { intentar, leer, yo } from './almacen'
 import { idDe } from './tmdb'
 import { combinarHistorial, idPersonal, listaPersonal, rutaItem } from './lista'
-import { alDiaDe, cambioEstadoSerie, cambioParaUno, cambioTemporada, cambioVerJuntos, cambioVista, cambioVistaPor, quienValora } from './series'
+import { alDiaDe, cambioAFuturo, cambioEstadoSerie, cambioParaUno, cambioTemporada, cambioVerJuntos, cambioVista, cambioVistaPor, quienValora } from './series'
 
 const todos = (i: Item) => i.personalDe ? [i.personalDe] : leer().usuarios.map(u => u.uid)
 const cambiar = (i: Item, p: object) => intentar(nube.actualizar(rutaItem(i), p as Record<string, unknown>))
@@ -12,7 +12,7 @@ export function nuevoItem(t: Titulo, origen: Item['origen'], nota = '', destino:
   const ahora = Date.now()
   const id = idDe(t), personalDe = destino === 'personal' ? yo() : undefined
   return {
-    ...t, personalDe, id: personalDe ? idPersonal(id) : id, estado: 'pendiente', estadoSerie: t.tipo === 'tv' ? 'pendiente' : null, origen,
+    ...t, personalDe, id: personalDe ? idPersonal(id) : id, estado: destino === 'futuro' ? 'futuro' : 'pendiente', estadoSerie: t.tipo === 'tv' ? 'pendiente' : null, origen,
     añadidaPor: yo(), añadidaEn: ahora, notas: nota.trim() ? { [yo()]: { texto: nota.trim(), fecha: ahora } } : {},
     temporadasPor: {}, temporadasVistas: [], vistaPor: {}, vistaEn: null, valoraciones: {},
   }
@@ -36,7 +36,7 @@ export function moverDeLista(i: Item) {
     const actual = alDiaDe({ ...datos, id } as Item, uid, cuenta)
     const { id: _, temporadasVistas: __, ...ficha } = actual
     return {
-      ...ficha, añadidaPor: uid,
+      ...ficha, añadidaPor: uid, ...(ficha.estado === 'futuro' ? { estado: 'pendiente' } : {}),
       ...(anterior ? combinarHistorial(actual, alDiaDe({ ...anterior, id } as Item, uid, [uid])) : {}),
     }
   })
@@ -80,5 +80,6 @@ export function marcarVista(t: Titulo | Item, nota: number | null, temporadas: n
     return cambioVistaPor(i, quien, nota, temporadas, usuarios, false)
   })
 }
+export const aFuturo = (i: Item) => cambiar(i, cambioAFuturo(i))
 export const verJuntos = (i: Item, añadidaPor?: string) => cambiar(i, cambioVerJuntos(i, añadidaPor))
 export const cerrarAviso = (id: string) => intentar(nube.poner(`avisos/${yo()}/cerrados/${id}`, { cerradoEn: Date.now() }))

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { EstadoSerie, Item, Proveedor, Titulo } from '../lib/tipos'
 import { avisar, intentar, nombreDe, refrescar, useApp, useOtro, useUsuarios, yo } from '../lib/almacen'
-import { añadir, borrar, dejarPeliPendiente, dejarselaA, escribirNota, estadoSerie, marcarTemporada, marcarVista, moverDeLista, verJuntos } from '../lib/acciones'
+import { aFuturo, añadir, borrar, dejarPeliPendiente, dejarselaA, escribirNota, estadoSerie, marcarTemporada, marcarVista, moverDeLista, verJuntos } from '../lib/acciones'
 import { abrir } from '../lib/nav'
 import { imagen } from '../lib/tmdb'
 import { aFecha, año, DIA, diaCorto, diasHasta, diaSemana, duracion, inicial, iniciales, nota as fNota, unir, tamTitulo } from '../lib/formato'
@@ -26,7 +26,7 @@ export function Fondo({ t, alto = 470 }: { t: Titulo; alto?: number }) {
 const ENCENDIDO = 'box-shadow:0 0 0 1.5px #e0b65a,0 0 16px rgba(224,182,90,.4);color:#f1cd77;'
 const REDONDO = 'background:rgba(12,9,9,.55);backdrop-filter:blur(8px);pointer-events:auto'
 const ENLACE = "align-self:flex-start;border:0;background:none;padding:0;font:600 14px 'Inter',sans-serif;color:#f1cd77;cursor:pointer;"
-const ESTADO_PELI = { pendiente: 'Pendiente', viendo: 'Viendo', vista: 'Vista' }
+const ESTADO_PELI = { pendiente: 'Pendiente', viendo: 'Viendo', vista: 'Vista', futuro: 'A futuro' }
 
 /** `suelto` sirve para mirar una sugerencia que aún no está en vuestra lista. */
 export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; alCerrar: () => void }) {
@@ -42,7 +42,7 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
   useEffect(() => { if (cargada && !t) alCerrar() }, [cargada, !t, alCerrar])
   if (!t) return <div ref={caja} />
   const serie = t.tipo === 'tv', n = item ? temporadaNueva(item) : null
-  const estado = item && (serie ? NOMBRE_ESTADO[item.estadoSerie!] : ESTADO_PELI[item.estado])
+  const estado = item && (serie && item.estado !== 'futuro' ? NOMBRE_ESTADO[item.estadoSerie!] : ESTADO_PELI[item.estado])
   const solo = item ? vistaSolo(item) : null
   const temps = emitidas(t).length || t.temporadas.length
   const notas = item?.personalDe ? Number(!!item.notas[item.personalDe]) : Object.keys(item?.notas ?? {}).length
@@ -55,6 +55,7 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
       avisar(movido ? item.personalDe ? 'Movida a Para los dos' : 'Movida a Para mí' : 'La lista ha cambiado. Vuelve a abrir la ficha')
     } catch { avisar('No se ha podido mover') } finally { setMoviendo(false) }
   }
+  const futuro = item?.personalDe ? [] : [{ v: 'futuro' as const, texto: 'A futuro' }]
   const paraTi = async () => {
     if (!item || !otro || moviendo) return
     setMoviendo(true)
@@ -123,10 +124,10 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
         cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Eliminar', rojo: true }, { v: 'no', texto: 'Cancelar' }]}
         elegir={v => { if (v === 'si' && item) { alCerrar(); borrar(item) } }} />}
       {hoja === 'estado' && item && (serie
-        ? <HojaOpciones titulo="Estado" valor={item.estadoSerie!} cerrar={() => setHoja(null)} opciones={(Object.keys(NOMBRE_ESTADO) as EstadoSerie[]).map(v => ({ v, texto: NOMBRE_ESTADO[v] }))}
-            elegir={v => { if (v === item.estadoSerie) return; if (v === 'terminada') abrir({ p: 'valorar', id }); else estadoSerie(item, v) }} />
-        : <HojaOpciones titulo="Estado" valor={item.estado} cerrar={() => setHoja(null)} opciones={(['pendiente', 'vista'] as const).map(v => ({ v, texto: ESTADO_PELI[v] }))}
-            elegir={v => { if (v === item.estado) return; if (v === 'vista') abrir({ p: 'valorar', id }); else dejarPeliPendiente(item) }} />)}
+        ? <HojaOpciones titulo="Estado" valor={item.estado === 'futuro' ? 'futuro' : item.estadoSerie!} cerrar={() => setHoja(null)} opciones={[...(Object.keys(NOMBRE_ESTADO) as EstadoSerie[]).map(v => ({ v: v as EstadoSerie | 'futuro', texto: NOMBRE_ESTADO[v] })), ...futuro]}
+            elegir={v => { if (v === 'futuro') { if (item.estado !== 'futuro') aFuturo(item); return } if (item.estado !== 'futuro' && v === item.estadoSerie) return; if (v === 'terminada') abrir({ p: 'valorar', id }); else estadoSerie(item, v) }} />
+        : <HojaOpciones titulo="Estado" valor={item.estado as 'pendiente' | 'vista' | 'futuro'} cerrar={() => setHoja(null)} opciones={[...(['pendiente', 'vista'] as const).map(v => ({ v: v as 'pendiente' | 'vista' | 'futuro', texto: ESTADO_PELI[v] })), ...futuro]}
+            elegir={v => { if (v === item.estado) return; if (v === 'vista') abrir({ p: 'valorar', id }); else if (v === 'futuro') aFuturo(item); else dejarPeliPendiente(item) }} />)}
     </div>
   )
 }
@@ -139,9 +140,10 @@ function Pie({ t, item, estado, elegirEstado }: { t: Titulo; item?: Item; estado
   const mia = item ? siguienteTemporada(item) : null, sig = enCurso ? mia ?? (item.estadoSerie === 'al_dia' ? null : suya) : null
   // La marca vale para todo el que vaya por esa temporada.
   const van = [...(mia === sig ? [yo()] : []), ...(otro && suya === sig ? [otro] : [])]
-  const juntos = item && otro && item.estado !== 'pendiente' && item.estadoSerie !== 'abandonada' && vistaSolo(item) !== null
+  const juntos = item && otro && item.estado !== 'pendiente' && item.estado !== 'futuro' && item.estadoSerie !== 'abandonada' && vistaSolo(item) !== null
   const oro = (icono: ReactNode, texto: string, f: () => void) => <span className="glow g" style={css('flex:1')}><button className="btn gold" onClick={f} style={css('flex:1')}>{icono}{texto}</button></span>
   const principal = !item ? oro(<Mas t={20} />, 'Añadir', () => intentar(añadir(t, '').then(ok => { if (!ok) avisar('Ya está en cartel') })))
+    : item.estado === 'futuro' ? oro(<Mazo t={20} g={1.8} />, 'Pasar a Pendientes', () => verJuntos(item))
     : juntos ? oro(<Mazo t={20} g={1.8} />, 'Verla juntos', () => verJuntos(item))
     : item.tipo === 'movie' ? item.estado !== 'vista' && oro(<Entrada />, item.personalDe ? 'Ya la he visto' : 'Ya la vimos', () => abrir({ p: 'valorar', id: item.id }))
     : sig !== null && oro(<Visto t={20} g={2.4} />, `Marcar T${sig} vista`, () => { if (marcarTemporada(item, sig, true, van)) abrir({ p: 'valorar', id: item.id }) })

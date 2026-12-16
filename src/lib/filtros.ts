@@ -12,6 +12,7 @@ export const DURACIONES = [105, 120, 150]
 export const NOTAS = [6, 7, 7.5, 8]
 export const ESTADOS_POR_PESTAÑA: Record<Estado, [EstadoHoja, string][]> = {
   pendiente: [],
+  futuro: [],
   viendo: [['al_dia', 'Al día'], ['a_medias', 'A medias'], ['nueva', 'Nueva temporada']],
   vista: [['terminada', 'Terminada'], ['abandonada', 'Abandonada']],
 }
@@ -87,7 +88,7 @@ export function pasaTitulo(t: Titulo, f: FiltrosAtajo): boolean {
 export function pasaAtajos(i: Item, tipo: TipoSesion, filtros: FiltrosAtajo[]): boolean {
   if (i.personalDe) return false
   if (tipo !== 'ambos' && i.tipo !== tipo) return false
-  if (i.estado === 'vista') return false
+  if (i.estado === 'vista' || i.estado === 'futuro') return false
   const a = i.tipo === 'tv' ? avance(i) : null
   return filtros.every(f => pasaTitulo(i, f) && (i.tipo === 'movie' || !f.estadosSerie.length || (a !== null && f.estadosSerie.includes(a))))
 }

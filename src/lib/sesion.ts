@@ -150,7 +150,7 @@ export async function aPendientes(s: Sorpresa, destino: Destino = 'compartida') 
   verJuntos(i, yo())
   return true
 }
-export const porRecuperar = (i: Item) => i.estado !== 'pendiente' && vistaSolo(i) !== null && vistaSolo(i) !== yo()
+export const porRecuperar = (i: Item) => i.estado !== 'pendiente' && i.estado !== 'futuro' && vistaSolo(i) !== null && vistaSolo(i) !== yo()
 
 // ---------- En solitario ----------
 /** Lo descartado a solas es de cada uno. Va bajo `avisos/{uid}`, la zona privada de las reglas. */

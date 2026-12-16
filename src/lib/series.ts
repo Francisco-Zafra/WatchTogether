@@ -92,7 +92,7 @@ export function cambioVistaPor(i: Item, uid: string, nota: number | null, tempor
   const temporadasPor = { ...i.temporadasPor, [uid]: temporadas }, { estadoSerie, completa } = estadoPorTemporadas(i, temporadasPor)
   const vistaPor = { ...i.vistaPor }
   if (completa) participantes({ ...i, temporadasPor }).forEach(u => { vistaPor[u] ??= ahora })
-  if (!nueva && i.estado === 'pendiente' && !todos.every(u => temporadasPor[u]?.length)) return { valoraciones, temporadasPor, vistaPor }
+  if (!nueva && (i.estado === 'pendiente' || i.estado === 'futuro') && !todos.every(u => temporadasPor[u]?.length)) return { valoraciones, temporadasPor, vistaPor }
   return { valoraciones, temporadasPor, vistaPor, ...(completa ? { estadoSerie: 'terminada', estado: 'vista', vistaEn: ahora } : { estadoSerie, estado: pestañaDe(estadoSerie) }) }
 }
 /** Vuelve a Pendientes sin olvidar quién la ha visto. Desde el swipe cuenta como una nueva adición. */
@@ -105,12 +105,15 @@ export const cambioVerJuntos = (i: Item, añadidaPor?: string): Partial<Item> =>
 /** Al dejar un título a uno solo, su estado sale de lo que haya visto esa persona. */
 export function cambioParaUno(i: Item, uid: string): Partial<Item> {
   if (i.estado === 'pendiente') return {}
+  if (i.estado === 'futuro') return { estado: 'pendiente' }
   const vistaEn = i.vistaPor[uid] ?? null
   if (i.tipo === 'movie') return { estado: vistaEn ? 'vista' : 'pendiente', vistaEn }
   if (i.estadoSerie === 'terminada' && vistaEn) return { vistaEn }
   const { estadoSerie } = estadoPorTemporadas({ ...i, personalDe: uid, estadoSerie: 'pendiente' }, i.temporadasPor)
   return { estadoSerie, estado: pestañaDe(estadoSerie), vistaEn: null }
 }
+
+export const cambioAFuturo = (i: Item): Partial<Item> => ({ ...cambioVerJuntos(i), estado: 'futuro' })
 
 export function cambioEstadoSerie(i: Item, e: EstadoSerie, todos: string[]): Partial<Item> {
   const completa = e === 'al_dia' || e === 'terminada'

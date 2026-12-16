@@ -10,7 +10,7 @@ import { Avatar, Chip, Fallo, Grupo, Hoja, HojaOpciones, navegarPestañas, Nota,
 import { Calendario, Cartas, Claqueta, Engranaje, Equis, Estrella, Filtro, Lupa, Mas, Ojo, Ordenar, Tele } from '../ui/iconos'
 import { css } from '../ui/css'
 
-const PESTAÑAS: [Estado, string][] = [['pendiente', 'Pendientes'], ['viendo', 'Viendo'], ['vista', 'Vistas']]
+const PESTAÑAS: [Estado, string][] = [['pendiente', 'Pendientes'], ['viendo', 'Viendo'], ['vista', 'Vistas'], ['futuro', 'A futuro']]
 const PESTAÑAS_PELI = PESTAÑAS.filter(([estado]) => estado !== 'viendo')
 
 export function Principal() {
@@ -66,9 +66,9 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
               <button className="ib" aria-label="Ajustes" onClick={() => abrir({ p: 'ajustes' })}><Engranaje /></button>
             </div>
           </div>
-          <div role="tablist" aria-label="Estado" onKeyDown={navegarPestañas} style={css('display:flex;gap:26px;margin-top:8px')}>
+          <div role="tablist" className="fila" aria-label="Estado" onKeyDown={navegarPestañas} style={css(`display:flex;gap:${tipo === 'tv' ? 'clamp(9px,calc(22vw - 70px),26px)' : '26px'};margin:8px -20px 0;padding:0 20px;white-space:nowrap`)}>
             {pestañas.map(([e, n]) => (
-              <button key={e} className={`tab tap${e === pestaña ? ' on' : ''}`} role="tab" aria-selected={e === pestaña} tabIndex={e === pestaña ? 0 : -1} onClick={() => setPestaña(e)}>
+              <button key={e} className={`tab tap${e === pestaña ? ' on' : ''}`} role="tab" aria-selected={e === pestaña} tabIndex={e === pestaña ? 0 : -1} style={css('flex:none')} onClick={ev => { setPestaña(e); ev.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>
                 {n}<small>{mios?.filter(i => i.estado === e).length ?? ''}</small>
               </button>
             ))}
@@ -140,7 +140,7 @@ function Tarjeta({ i }: { i: Item }) {
     <button className="tile" onClick={() => abrir({ p: 'ficha', id: i.id })}>
       <Cartel i={i} apagada={dejada}>
         {n ? <span className="tag new">Nueva T{n}</span>
-          : <span className="tag" style={dejada ? css('background:rgba(244,236,220,.16);color:#ddd2bf') : undefined}>{NOMBRE_ESTADO[i.estadoSerie!]}</span>}
+          : <span className="tag" style={dejada ? css('background:rgba(244,236,220,.16);color:#ddd2bf') : undefined}>{i.estado === 'futuro' ? 'A futuro' : NOMBRE_ESTADO[i.estadoSerie!]}</span>}
       </Cartel>
       <div className="tmeta"><div className="tt" style={css('min-width:0')}>{i.titulo}</div>{av}</div>
       {total > 0 && <div style={css('display:flex;align-items:center;gap:10px;margin-top:-2px')}>

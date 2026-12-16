@@ -129,6 +129,7 @@ function Fila({ r, abierto, nota, destino, elegir, editar, acabar }: {
           <div role="group" aria-label="Lista" style={css('display:flex;gap:8px')}>
             <Chip simple on={destino === 'compartida'} onClick={() => editar({ destino: 'compartida' })}>Para los dos</Chip>
             <Chip simple on={destino === 'personal'} onClick={() => editar({ destino: 'personal' })}>Para mí</Chip>
+            <Chip simple on={destino === 'futuro'} onClick={() => editar({ destino: 'futuro' })}>A futuro</Chip>
           </div>
           <label className="field" style={css('height:44px;padding:0 5px 0 14px;gap:8px')}>
             <span className="sr">Nota opcional</span><Lapiz t={16} g={1.8} />

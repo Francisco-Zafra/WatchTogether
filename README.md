@@ -13,6 +13,8 @@ React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola
 
 En el swipe en pareja, las cartas de la lista y las recomendaciones de TMDB se preparan a partir de los títulos compartidos. Random en solitario usa las dos listas como referencia y propone títulos nuevos. Puedes guardar cada sugerencia **Para mí** o **Para los dos**. Las que marcas como vistas en solitario van a la lista compartida, a tu nombre. En la ficha de un título compartido puedes dejárselo a la otra persona: pasa a su **Para mí**.
 
+**A futuro** es una lista de los dos para lo que queréis ver más adelante. Se elige al añadir o desde el estado de la ficha, no entra en el swipe y vuelve a Pendientes con **Pasar a Pendientes**.
+
 ## Desarrollo
 
 | Orden | Qué hace |
