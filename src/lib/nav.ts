@@ -32,19 +32,25 @@ addEventListener('popstate', e => {
   if (esperando) { esperando = false; programar(); return }
   while (capas.length > hondura) capas.pop()!.cerrar()
 })
-function abrirCapa(cerrar: () => void) { const c = { cerrar }; capas.push(c); programar(); return c }
+let ultimaClave = 0
+function abrirCapa(cerrar: () => void) { const c = { cerrar, clave: ++ultimaClave }; capas.push(c); programar(); return c }
 function quitarCapa(c: { cerrar: () => void }) { const n = capas.indexOf(c); if (n >= 0) { capas.splice(n, 1); programar() } }
 
-const capaDe = new Map<Pantalla, { cerrar: () => void }>()
+const capaDe = new Map<Pantalla, ReturnType<typeof abrirCapa>>()
+const claves = new WeakMap<Pantalla, number>()
+export const clavePantalla = (x: Pantalla) => claves.get(x)!
 export function abrir(x: Pantalla) {
   pila = [...pila, x]
-  capaDe.set(x, abrirCapa(() => { pila = pila.filter(y => y !== x); capaDe.delete(x); avisar() }))
+  const c = abrirCapa(() => { pila = pila.filter(y => y !== x); capaDe.delete(x); avisar() })
+  capaDe.set(x, c); claves.set(x, c.clave)
   avisar()
 }
-export function cerrar() {
-  const x = pila.at(-1); if (!x) return
-  pila = pila.slice(0, -1); quitarCapa(capaDe.get(x)!); capaDe.delete(x); avisar()
+export function cerrarPantalla(x: Pantalla) {
+  const c = capaDe.get(x)
+  if (!c) return
+  pila = pila.filter(y => y !== x); quitarCapa(c); capaDe.delete(x); avisar()
 }
+export function cerrar() { const x = pila.at(-1); if (x) cerrarPantalla(x) }
 export function cerrarTodo() { while (pila.length) cerrar() }
 
 /** Para hojas y bocadillos: "atrás" los cierra. */

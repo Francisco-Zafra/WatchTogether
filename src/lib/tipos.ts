@@ -1,5 +1,6 @@
 export type Tipo = 'movie' | 'tv'
 export type Estado = 'pendiente' | 'viendo' | 'vista'
+export type Destino = 'compartida' | 'personal'
 export type EstadoSerie = 'pendiente' | 'viendo' | 'al_dia' | 'terminada' | 'abandonada'
 
 export interface Proveedor { nombre: string; tipo: 'suscripcion' | 'alquiler' | 'compra' }
@@ -29,6 +30,7 @@ export interface Nota { texto: string; fecha: number }
 /** Lo vuestro. */
 export interface Item extends Titulo {
   id: string
+  personalDe?: string
   estado: Estado
   estadoSerie: EstadoSerie | null
   origen: 'backlog' | 'sugerencia'

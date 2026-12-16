@@ -1,4 +1,4 @@
-import type { Ajustes, FiltrosAtajo, Item, Sesion, Tipo, TipoSesion, Titulo } from './tipos'
+import type { Ajustes, Destino, FiltrosAtajo, Item, Sesion, Tipo, TipoSesion, Titulo } from './tipos'
 import { intentar, leer, yo } from './almacen'
 import { nube } from './nube'
 import { barajar, barajarPor } from './formato'
@@ -42,7 +42,7 @@ export const rastroNuevo = (): Rastro => ({ pagina: { movie: 1, tv: 1 }, fin: { 
 export async function buscarSorpresas(n: number, tipo: TipoSesion, f: FiltrosAtajo[], items: Item[], excluir: string[] = [], rastro?: Rastro): Promise<Sorpresa[]> {
   if (n <= 0) return []
   const tipos: Tipo[] = tipo === 'ambos' ? ['movie', 'tv'] : [tipo]
-  const fuera = new Set([...items.map(i => i.id), ...excluir, ...(rastro?.probadas ?? [])]), bolsa = new Map<string, Candidata>()
+  const fuera = new Set([...items.map(idDe), ...excluir, ...(rastro?.probadas ?? [])]), bolsa = new Map<string, Candidata>()
   const meter = (l: Resultado[], parecidaA: string | null) => l.forEach(r => {
     // Criba rápida con lo que trae la lista; la duración se mira luego en el detalle.
     const ya = bolsa.get(r.id)
@@ -115,9 +115,10 @@ function ordenes(n: number) {
 
 export async function crearSesion(tipo: TipoSesion, atajos: string[], filtrosExtra: FiltrosAtajo | null): Promise<string | null> {
   const { ajustes, items, activas } = leer(), f = filtrosDe(ajustes, atajos, filtrosExtra)
+  const compartidas = items?.filter(i => !i.personalDe) ?? []
   const random = atajos.includes(RANDOM)
-  const sorpresas = await buscarSorpresas(random ? CARTAS_RANDOM : ajustes.sorpresas, tipo, f, items ?? []).catch(e => { if (random) throw e; return [] })
-  const propias = random ? [] : barajar(candidatas(items ?? [], tipo, f)).slice(0, MAX_CARTAS - sorpresas.length)
+  const sorpresas = await buscarSorpresas(random ? CARTAS_RANDOM : ajustes.sorpresas, tipo, f, compartidas).catch(e => { if (random) throw e; return [] })
+  const propias = random ? [] : barajar(candidatas(compartidas, tipo, f)).slice(0, MAX_CARTAS - sorpresas.length)
   const mazo = barajar([...propias.map(i => i.id), ...sorpresas.map(idDe)])
   if (!mazo.length) return null
   activas.forEach(s => intentar(nube.actualizar(`sesiones/${s.id}`, { estado: 'terminada' })))
@@ -136,14 +137,17 @@ export const pasarA = (id: string, estado: Sesion['estado']) => cambiar(id, { es
 /** Mete una sorpresa en Pendientes, a nombre de quien la guarda. */
 export function guardarSorpresa(s: Sesion, carta: string) {
   const sorpresa = s.sorpresas[carta]
-  if (sorpresa) aPendientes(sorpresa)
+  if (sorpresa) intentar(aPendientes(sorpresa))
 }
 /** Si el otro ya la tiene en Vistas solo a su nombre, vuelve a Pendientes para verla juntos. */
-export function aPendientes(s: Sorpresa) {
+export async function aPendientes(s: Sorpresa, destino: Destino = 'compartida') {
   const titulo = sinParecida(s)
+  if (destino === 'personal') return guardarItem(nuevoItem(titulo, 'sugerencia', '', destino))
   const i = leer().items?.find(x => x.id === idDe(titulo))
-  if (!i) guardarItem(nuevoItem(titulo, 'sugerencia'))
-  else if (porRecuperar(i)) verJuntos(i, yo())
+  if (!i) return guardarItem(nuevoItem(titulo, 'sugerencia'))
+  if (!porRecuperar(i)) return false
+  verJuntos(i, yo())
+  return true
 }
 export const porRecuperar = (i: Item) => i.estado !== 'pendiente' && vistaSolo(i) !== null && vistaSolo(i) !== yo()
 
@@ -167,7 +171,7 @@ export function elegir(s: Sesion, carta: string, matches: string[]) {
 export async function otraRonda(s: Sesion): Promise<boolean> {
   if (s.atajos.includes(RANDOM)) return false
   const { ajustes, items } = leer(), jugadas = [...s.jugadas, ...s.mazo]
-  const nuevas = await buscarSorpresas(10, s.tipo, filtrosDe(ajustes, s.atajos, s.filtrosExtra), items ?? [], jugadas)
+  const nuevas = await buscarSorpresas(10, s.tipo, filtrosDe(ajustes, s.atajos, s.filtrosExtra), items?.filter(i => !i.personalDe) ?? [], jugadas)
   if (!nuevas.length) return false
   await nube.actualizar(`sesiones/${s.id}`, {
     mazo: nuevas.map(idDe), sorpresas: { ...s.sorpresas, ...indice(nuevas) }, ordenPorUsuario: ordenes(nuevas.length), jugadas, ronda: s.ronda + 1, elecciones: {},

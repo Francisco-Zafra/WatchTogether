@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp, useUsuarios } from '../lib/almacen'
 import { guardarVista } from '../lib/acciones'
 import { quienValora } from '../lib/series'
-import { cerrar } from '../lib/nav'
 import { Avatar, useDeslizarCerrar } from '../ui/base'
 import { Calendario, Derecha, Estrella } from '../ui/iconos'
 import { css } from '../ui/css'
@@ -12,17 +11,19 @@ const PAPEL = 'width:100%;height:100%;background:linear-gradient(160deg,#f4d384,
 const LETRA = "font:700 10px 'Inter',sans-serif;letter-spacing:.2em;color:#4a2a0e"
 const isoLocal = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
-export function Valorar({ id }: { id: string }) {
+export function Valorar({ id, alCerrar }: { id: string; alCerrar: () => void }) {
   const i = useApp(e => e.items?.find(x => x.id === id)), usuarios = useUsuarios()
+  const cargada = useApp(e => e.items !== null)
   const vistas = useApp(e => e.items?.filter(x => x.estado === 'vista' && x.id !== id).length ?? 0)
   const [val, setVal] = useState<Record<string, number>>(i?.valoraciones ?? {}), [fecha, setFecha] = useState(i?.vistaEn ?? Date.now())
   const caja = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null)
-  useDeslizarCerrar(caja, cerrar)
+  useDeslizarCerrar(caja, alCerrar)
+  useEffect(() => { if (cargada && !i) alCerrar() }, [cargada, !i, alCerrar])
   if (!i) return <div ref={caja} />
   return (
     <div className="scr capa funde">
       <Fondo t={i} alto={520} />
-      <div onClick={cerrar} style={css('position:absolute;inset:0;background:rgba(5,3,3,.5)')} />
+      <div onClick={alCerrar} style={css('position:absolute;inset:0;background:rgba(5,3,3,.5)')} />
       <div ref={caja} className="sheet sube" role="dialog" aria-label="Valorar" style={css('min-height:544px;padding:0 24px calc(var(--sab) + 34px);display:flex;flex-direction:column')}>
         <div style={css('position:absolute;left:50%;top:-300px;width:390px;margin-left:-195px;height:0;pointer-events:none')}>
           <div style={css('position:absolute;left:32px;top:190px;width:200px;height:112px;transform:rotate(-11deg);z-index:4;filter:drop-shadow(0 16px 24px rgba(0,0,0,.6));animation:rompeIzq .9s cubic-bezier(.3,1.4,.5,1)')}>
@@ -59,7 +60,7 @@ export function Valorar({ id }: { id: string }) {
           <input ref={campo} type="date" tabIndex={-1} aria-label="Fecha" max={isoLocal(Date.now())} value={isoLocal(fecha)} onChange={e => { if (e.target.value) setFecha(new Date(e.target.value + 'T12:00').getTime()) }} style={css('position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none;border:0')} />
         </button>
         <div style={css('flex:1;min-height:20px')} />
-        <span className="glow g"><button className="btn gold" onClick={() => { guardarVista(i, val, fecha); cerrar() }} style={css('height:56px')}>Guardar en Vistas</button></span>
+        <span className="glow g"><button className="btn gold" onClick={() => { guardarVista(i, val, fecha); alCerrar() }} style={css('height:56px')}>Guardar en Vistas</button></span>
       </div>
     </div>
   )

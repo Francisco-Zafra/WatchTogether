@@ -1,6 +1,6 @@
 # WatchTogether
 
-PWA para decidir entre dos qué ver: lista compartida de pelis y series y un swipe a la vez desde los dos móviles.
+PWA para decidir entre dos qué ver. La cartelera muestra los títulos compartidos y los de tu lista personal, con una ficha por título.
 React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola en GitHub Pages al subir a `main`.
 
 ## Puesta en marcha (una vez)
@@ -10,6 +10,8 @@ React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola
 3. **TMDB**: crea a mano el documento `config/tmdb` con el campo de texto `token` = token de lectura (el largo, v4).
 4. **GitHub**: *Settings → Pages → Source: GitHub Actions*.
 5. Abre la app en Chrome y *Instalar aplicación*. El primero que entra se queda el dorado y el segundo el rojo: **Fran, primero**.
+
+En el swipe en pareja, las cartas de la lista y las recomendaciones de TMDB se preparan a partir de los títulos compartidos. Random en solitario usa las dos listas como referencia y propone títulos nuevos. Puedes guardar cada sugerencia **Para mí** o **Para los dos**. Las que marcas como vistas en solitario se guardan en tus Vistas personales.
 
 ## Desarrollo
 

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { FiltrosAtajo, TipoSesion } from '../lib/tipos'
-import { leer, useYo } from '../lib/almacen'
+import type { Destino, FiltrosAtajo, TipoSesion } from '../lib/tipos'
+import { avisar, leer, useYo } from '../lib/almacen'
 import { marcarVista } from '../lib/acciones'
 import { cerrar } from '../lib/nav'
 import { aPendientes, buscarSorpresas, CARTAS_RANDOM, descartar, misDescartes, rastroNuevo, sinParecida, type Sorpresa } from '../lib/sesion'
 import { idDe, imagen } from '../lib/tmdb'
-import { Avatar, Lienzo } from '../ui/base'
+import { Avatar, Hoja, Lienzo } from '../ui/base'
 import { HojaVista } from '../ui/HojaVista'
 import { Equis, Filtro, Mazo } from '../ui/iconos'
 import { css } from '../ui/css'
@@ -19,6 +19,7 @@ export function Solo({ tipo, filtros }: { tipo: TipoSesion; filtros: FiltrosAtaj
   const [cartas, setCartas] = useState<DatosCarta[]>([]), [pos, setPos] = useState(0)
   const [estado, setEstado] = useState<'buscando' | 'fin' | 'fallo'>('buscando')
   const [cuenta, setCuenta] = useState({ der: 0, arriba: 0, izq: 0 }), [viendo, setViendo] = useState<Sorpresa | null>(null), [devuelta, setDevuelta] = useState(0)
+  const [porGuardar, setPorGuardar] = useState<Sorpresa | null>(null), [guardando, setGuardando] = useState(false)
   const ocupado = useRef(false), vivo = useRef(true)
   useEffect(() => { vivo.current = true; return () => { vivo.current = false } }, [])
 
@@ -42,15 +43,38 @@ export function Solo({ tipo, filtros }: { tipo: TipoSesion; filtros: FiltrosAtaj
   const votar = (id: string, lado: Lado) => {
     const s = cartas[pos].sorpresa!
     if (lado === 'arriba') { setViendo(s); return }
-    if (lado === 'der') aPendientes(s); else descartar(id)
+    if (lado === 'der') { setPorGuardar(s); return }
+    descartar(id)
     pasar(lado)
+  }
+  const guardar = async (destino: Destino) => {
+    if (!porGuardar || guardando) return
+    setGuardando(true)
+    try {
+      if (!await aPendientes(porGuardar, destino)) avisar('Ya está en cartel')
+      setPorGuardar(null); pasar('der')
+    } catch { avisar('No se ha podido añadir') } finally { setGuardando(false) }
   }
   const cab = <Cabecera total={cartas.length} actual={Math.min(pos + 1, cartas.length)} />
   if (quedan > 0) return (
     <div className="capa funde">
       <Mesa solo cabecera={cab} cartas={cartas} pos={pos} votar={votar} devuelta={devuelta} />
+      {porGuardar && <Hoja etiqueta="Añadir a Pendientes" cerrar={() => {
+        if (!guardando) { setPorGuardar(null); setDevuelta(d => d + 1) }
+      }}>
+        <h1 className="deco" style={css('margin:0;padding:16px 20px;font-size:26px')}>Añadir a Pendientes</h1>
+        <div style={css('padding:0 20px calc(var(--sab) + 24px)')}>
+          <button type="button" className="row" disabled={guardando} onClick={() => void guardar('compartida')}>Para los dos</button>
+          <button type="button" className="row" disabled={guardando} onClick={() => void guardar('personal')}>Para mí</button>
+        </div>
+      </Hoja>}
       {viendo && <HojaVista t={viendo} cerrar={() => { setViendo(null); setDevuelta(d => d + 1) }}
-        guardar={(nota, temps) => { marcarVista(sinParecida(viendo), nota, temps); setViendo(null); pasar('arriba') }} />}
+        guardar={async (nota, temps) => {
+          const guardada = await marcarVista(sinParecida(viendo), nota, temps, { destino: 'personal' })
+          setViendo(null)
+          if (guardada) pasar('arriba')
+          else { setDevuelta(d => d + 1); avisar('Ya está en la lista compartida') }
+        }} />}
     </div>
   )
   if (estado === 'fin') return <SinCartas cabecera={cab} cuenta={cuenta} repetir={pos === CARTAS_RANDOM ? () => {

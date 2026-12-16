@@ -1,5 +1,5 @@
 import type { Ajustes, Atajo, FiltrosAtajo, Item, Tipo, TipoSesion, Titulo } from './tipos'
-import { avance, proximo, temporadaNueva, emitidas } from './series'
+import { avance, personasQueVieron, proximo, temporadaNueva, emitidas } from './series'
 import { durChip, duracion, unir } from './formato'
 
 // ---------- Pantalla principal ----------
@@ -18,8 +18,8 @@ export function pasaFiltros(i: Item, f: Filtros): boolean {
   if (f.notaMin !== null && i.nota < f.notaMin) return false
   if (f.por && i.añadidaPor !== f.por) return false
   if (f.vistaSoloPor) {
-    if (i.estado !== 'vista' || i.estadoSerie === 'abandonada' || !i.vistaPor[f.vistaSoloPor]) return false
-    if (Object.entries(i.vistaPor).some(([uid, fecha]) => uid !== f.vistaSoloPor && fecha)) return false
+    const vistas = personasQueVieron(i)
+    if (i.estado !== 'vista' || i.estadoSerie === 'abandonada' || vistas.length !== 1 || vistas[0] !== f.vistaSoloPor) return false
   }
   if (i.tipo === 'movie') return f.durMax === null || (i.duracion !== null && i.duracion < f.durMax)
   if (f.estados.length) {
@@ -80,6 +80,7 @@ export function pasaTitulo(t: Titulo, f: FiltrosAtajo): boolean {
 }
 /** Los atajos combinados se suman: la carta tiene que cumplirlos todos. */
 export function pasaAtajos(i: Item, tipo: TipoSesion, filtros: FiltrosAtajo[]): boolean {
+  if (i.personalDe) return false
   if (tipo !== 'ambos' && i.tipo !== tipo) return false
   if (i.estado === 'vista') return false
   const a = i.tipo === 'tv' ? avance(i) : null

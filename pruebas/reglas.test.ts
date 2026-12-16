@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore'
 
 let t: RulesTestEnvironment
 const db = (uid: string, email: string, email_verified = true) => t.authenticatedContext(uid, { email, email_verified }).firestore()
@@ -40,5 +40,26 @@ describe('Firestore', () => {
     await assertSucceeds(getDoc(doc(fran(), 'sesiones/s1/votos/e')))
     await assertSucceeds(setDoc(doc(fran(), 'avisos/f/cerrados/a'), { en: 1 }))
     await assertFails(getDoc(doc(fran(), 'avisos/e/cerrados/a')))
+  })
+  it('solo el dueño puede consultar y escribir su lista personal', async () => {
+    const elena = db('e', 'CORREO_ELENA'), ruta = 'usuarios/e/items/tv_1'
+    await assertSucceeds(setDoc(doc(elena, ruta), { titulo: 'x' }))
+    await assertSucceeds(getDocs(collection(elena, 'usuarios/e/items')))
+    await assertFails(getDoc(doc(fran(), ruta)))
+    await assertFails(getDocs(collection(fran(), 'usuarios/e/items')))
+    await assertFails(setDoc(doc(fran(), ruta), { titulo: 'y' }))
+    await assertFails(setDoc(doc(extraño(), 'usuarios/x/items/tv_1'), { titulo: 'z' }))
+  })
+  it('impide añadir a la lista personal un título que ya es compartido', async () => {
+    await assertSucceeds(setDoc(doc(fran(), 'items/movie_3'), { titulo: 'x' }))
+    await assertFails(setDoc(doc(fran(), 'usuarios/f/items/movie_3'), { titulo: 'x' }))
+  })
+  it('permite mover de la lista compartida a la personal en una sola escritura', async () => {
+    const f = fran(), compartida = doc(f, 'items/movie_4'), personal = doc(f, 'usuarios/f/items/movie_4')
+    await assertSucceeds(setDoc(compartida, { titulo: 'x' }))
+    const mover = writeBatch(f)
+    mover.set(personal, { titulo: 'x' }); mover.delete(compartida)
+    await assertSucceeds(mover.commit())
+    await assertFails(getDoc(doc(db('e', 'CORREO_ELENA'), personal.path)))
   })
 })

@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Tipo, Titulo } from '../lib/tipos'
-import { useApp } from '../lib/almacen'
+import { useEffect, useRef, useState } from 'react'
+import type { Destino, Tipo, Titulo } from '../lib/tipos'
+import { avisar, useApp } from '../lib/almacen'
 import { añadir } from '../lib/acciones'
 import { cerrar } from '../lib/nav'
+import { idPersonal } from '../lib/lista'
 import { buscar, detalle, type Resultado } from '../lib/tmdb'
 import { año, duracion, nota as fNota, unir } from '../lib/formato'
 import { emitidas } from '../lib/series'
-import { Fallo, Hoja, NOMBRE_TIPO, Poster } from '../ui/base'
+import { Chip, Fallo, Hoja, NOMBRE_TIPO, Poster } from '../ui/base'
 import { Entrada, Equis, Estrella, Lapiz, Lupa, Mas, Visto } from '../ui/iconos'
 import { css } from '../ui/css'
 
@@ -63,16 +64,18 @@ export function Anadir() {
               <div className="fantasma" style={css('width:56px;height:84px;border-radius:4px')} /><div className="fantasma" style={css('height:16px;flex:1;border-radius:4px')} />
             </div>))
           : lista?.length === 0 ? <Fallo texto="Sin resultados" />
-          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} elegir={() => setElegido(r.id)} />)}
+          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} elegir={() => setElegido(r.id)} acabar={() => setElegido(null)} />)}
       </div>
     </Hoja>
   )
 }
 
 const CIRCULO = 'border-radius:50%;display:grid;place-items:center;'
-function Fila({ r, abierto, elegir }: { r: Resultado; abierto: boolean; elegir: () => void }) {
+function Fila({ r, abierto, elegir, acabar }: { r: Resultado; abierto: boolean; elegir: () => void; acabar: () => void }) {
   const items = useApp(e => e.items)
-  const ya = useMemo(() => items?.some(i => i.id === r.id) ?? false, [items, r.id])
+  const compartida = items?.some(i => i.id === r.id), personal = items?.some(i => i.id === idPersonal(r.id))
+  const ya = compartida || personal
+  const [destino, setDestino] = useState<Destino>('compartida')
   const [t, setT] = useState<Titulo | null>(null), [nota, setNota] = useState(''), [fallo, setFallo] = useState(false), [ocupado, setOcupado] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
   // Duración y temporadas solo vienen en el detalle: se pide cuando la fila se ve.
@@ -84,8 +87,13 @@ function Fila({ r, abierto, elegir }: { r: Resultado; abierto: boolean; elegir: 
   const dura = t && (r.tipo === 'movie' ? duracion(t.duracion) : `${emitidas(t).length || t.temporadas.length} temp.`)
   const activo = abierto && !ya, serie = r.tipo === 'tv'
   const guardar = async () => {
+    if (ocupado || ya || !items) return
     setOcupado(true); setFallo(false)
-    try { añadir(await pedirDetalle(r), nota) } catch { setFallo(true) } finally { setOcupado(false) }
+    try {
+      if (!await añadir(await pedirDetalle(r), nota, destino)) avisar('Ya está en cartel')
+      setNota(''); acabar()
+    }
+    catch { setFallo(true) } finally { setOcupado(false) }
   }
   return (
     <div ref={caja} style={css(activo ? 'background:radial-gradient(140% 120% at 0% 0%,rgba(200,40,60,.18),rgba(200,40,60,0) 70%);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:12px' : 'padding:0 10px;display:flex;flex-direction:column;gap:12px')}>
@@ -97,7 +105,7 @@ function Fila({ r, abierto, elegir }: { r: Resultado; abierto: boolean; elegir: 
           <span style={css("display:flex;align-items:center;gap:5px;font:500 13px 'Inter',sans-serif;color:#b5a893")}>
             {unir(año(r.fecha), dura)}{r.nota > 0 && <>{(r.fecha || dura) && ' · '}<Estrella />{fNota(r.nota)}</>}
           </span>
-          {ya && <span style={css("font:600 13px 'Inter',sans-serif;color:#f1cd77")}>Ya está en cartel. ¿Tan buena era?</span>}
+          {ya && <span style={css("font:600 13px 'Inter',sans-serif;color:#f1cd77")}>{compartida ? 'En la lista compartida' : 'En tu lista personal'}</span>}
           {fallo && <span role="alert" style={css("font:600 13px 'Inter',sans-serif;color:#ff9b9b")}>No se ha podido añadir</span>}
         </div>
         {ya ? <span style={css('flex:none;width:44px;display:grid;place-items:center;color:#e0b65a')}><Entrada /></span>
@@ -105,11 +113,15 @@ function Fila({ r, abierto, elegir }: { r: Resultado; abierto: boolean; elegir: 
           : <button aria-label={`Añadir ${r.titulo}`} style={css('flex:none;width:44px;height:44px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer;color:#ddd2bf')}><span style={css(CIRCULO + 'width:32px;height:32px;background:rgba(244,236,220,.08)')}><Mas t={16} /></span></button>}
       </div>
       {activo && (
-        <form onSubmit={e => { e.preventDefault(); void guardar() }} style={css('padding:2px 0 0')}>
+        <form onSubmit={e => { e.preventDefault(); void guardar() }} style={css('padding:2px 0 0;display:flex;flex-direction:column;gap:8px')}>
+          <div role="group" aria-label="Lista" style={css('display:flex;gap:8px')}>
+            <Chip simple on={destino === 'compartida'} onClick={() => setDestino('compartida')}>Para los dos</Chip>
+            <Chip simple on={destino === 'personal'} onClick={() => setDestino('personal')}>Para mí</Chip>
+          </div>
           <label className="field" style={css('height:44px;padding:0 5px 0 14px;gap:8px')}>
             <span className="sr">Nota opcional</span><Lapiz t={16} g={1.8} />
             <input value={nota} maxLength={280} placeholder="Nota opcional" onChange={e => setNota(e.target.value)} style={css('font-size:15px')} />
-            <button type="submit" disabled={ocupado} className="tap" style={css("flex:none;height:34px;padding:0 14px;border:0;border-radius:17px;background:#a3162b;color:#fff;font:600 14px 'Inter',sans-serif;cursor:pointer")}>Añadir</button>
+            <button type="submit" disabled={ocupado || !items} className="tap" style={css("flex:none;height:34px;padding:0 14px;border:0;border-radius:17px;background:#a3162b;color:#fff;font:600 14px 'Inter',sans-serif;cursor:pointer")}>Añadir</button>
           </label>
         </form>
       )}

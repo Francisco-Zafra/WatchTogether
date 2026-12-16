@@ -5,6 +5,7 @@ import { AJUSTES } from './filtros'
 import { detalle, ponerToken, tokenListo } from './tmdb'
 import { DIA } from './formato'
 import { alDiaDe, estadoPorTemporadas } from './series'
+import { cartelera, idPersonal, listaPersonal, rutaItem } from './lista'
 
 export interface EstadoApp {
   fase: 'cargando' | 'fuera' | 'sinAcceso' | 'dentro'
@@ -86,6 +87,13 @@ function conectar(c: Cuenta) {
 }
 
 function conectarResto(c: Cuenta) {
+  let compartidos: Item[] | null = null, personales: Item[] | null = null
+  const actualizarItems = () => {
+    if (!compartidos || !personales) return
+    const todos = estado.usuarios.map(u => u.uid)
+    fijar({ items: cartelera(compartidos, personales).map(i => alDiaDe(i, c.uid, i.personalDe ? [c.uid] : todos)) })
+    void refrescarSeries()
+  }
   cortar.push(
     nube.doc('config/tmdb', d => { if (d?.token) { ponerToken(String(d.token).trim()); void refrescarSeries() } }),
     nube.doc('ajustes/compartidos', d => {
@@ -93,7 +101,11 @@ function conectarResto(c: Cuenta) {
       // "Algo cortito" se quitó: fuera también de lo ya guardado.
       fijar({ ajustes: { ...a, atajos: a.atajos.filter(x => x.id !== 'cortito') } })
     }),
-    nube.col('items', filas => { const todos = estado.usuarios.map(u => u.uid); fijar({ items: (filas as unknown as Item[]).map(i => alDiaDe(i, c.uid, todos)) }); void refrescarSeries() }),
+    nube.col('items', filas => { compartidos = filas as unknown as Item[]; actualizarItems() }),
+    nube.col(listaPersonal(c.uid), filas => {
+      personales = (filas as unknown as Item[]).map(i => ({ ...i, id: idPersonal(i.id), personalDe: c.uid }))
+      actualizarItems()
+    }, codigo => { console.warn('No se pudo cargar la lista personal', codigo); personales = []; actualizarItems() }),
     nube.col(`avisos/${c.uid}/cerrados`, filas => fijar({ cerrados: new Set(filas.map(f => f.id)) })),
     nube.col('sesiones', filas => fijar({ activas: filas as unknown as Sesion[] }), undefined, ['estado', ['esperando', 'cuentaAtras', 'jugando']]),
   )
@@ -109,7 +121,7 @@ export async function refrescar(i: Item, caduca: number) {
     const cambio: Record<string, unknown> = { ...t }
     // Temporada nueva: de "al día" vuelve sola a "viendo".
     if (i.estadoSerie === 'al_dia') cambio.estadoSerie = estadoPorTemporadas({ ...i, ...t }, i.temporadasPor).estadoSerie
-    await nube.actualizar(`items/${i.id}`, cambio)
+    await nube.actualizar(rutaItem(i), cambio)
   } catch (e) { console.warn('No se pudo refrescar', i.titulo, e) }
   // Si ha fallado no se reintenta hasta la próxima vez que se abra la app.
 }

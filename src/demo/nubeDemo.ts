@@ -63,7 +63,10 @@ const bd = (): BD => ({ ...JSON.parse(localStorage.getItem(CLAVE)!), 'config/tmd
 const oyentes = new Set<() => void>()
 const avisar = () => setTimeout(() => oyentes.forEach(f => f()))
 addEventListener('storage', e => { if (e.key === CLAVE) avisar() })
-async function escribir(f: (b: BD) => void) { const b = bd(); f(b); localStorage.setItem(CLAVE, JSON.stringify(b)); avisar() }
+function escribir<T>(f: (b: BD) => T): Promise<T> {
+  const cambio = () => { const b = bd(), res = f(b); localStorage.setItem(CLAVE, JSON.stringify(b)); avisar(); return res }
+  return navigator.locks ? navigator.locks.request(CLAVE, cambio) : Promise.resolve().then(cambio)
+}
 function escuchar<T>(leer: () => T, cb: (x: T) => void) {
   let antes: string | undefined
   const f = () => { const x = leer(), s = JSON.stringify(x); if (s !== antes) { antes = s; cb(x) } }
@@ -84,6 +87,20 @@ export const nubeDemo: Nube = {
       .map(([k, d]): Fila => ({ ...d, id: k.slice(ruta.length + 1) })), f => cb(f, false))
   },
   poner: (ruta, d) => escribir(b => { b[ruta] = { ...d } }),
+  editar: (ruta, cambio, rutaEnConflicto) => escribir(b => {
+    if (rutaEnConflicto && b[rutaEnConflicto]) return false
+    const datos = cambio(b[ruta] ?? null)
+    if (!datos) return false
+    b[ruta] = { ...b[ruta], ...datos }
+    return true
+  }),
+  mover: (origen, destino, combinar) => escribir(b => {
+    if (!b[origen]) return false
+    const movidos = combinar(b[origen], b[destino] ?? null)
+    if (!movidos) return false
+    b[destino] = movidos; delete b[origen]
+    return true
+  }),
   mezclar: (ruta, d) => escribir(b => { b[ruta] = fundir(b[ruta] ?? {}, d as Datos) }),
   actualizar: (ruta, d) => escribir(b => {
     if (!b[ruta]) throw new Error('not-found')

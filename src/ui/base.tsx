@@ -36,7 +36,7 @@ export const Nota = ({ n }: { n: number }) => <span className="tag"><Estrella />
 
 export function Chip({ on, onClick, children, fuera, simple }: { on: boolean; onClick: () => void; children: ReactNode; fuera?: boolean; simple?: boolean }) {
   return (
-    <button className={`chip${on && !fuera ? ' on' : ''}`} aria-pressed={on} onClick={onClick} style={on && fuera ? css('background:rgba(200,40,60,.2);color:#ff9b9b') : undefined}>
+    <button type="button" className={`chip${on && !fuera ? ' on' : ''}`} aria-pressed={on} onClick={onClick} style={on && fuera ? css('background:rgba(200,40,60,.2);color:#ff9b9b') : undefined}>
       {on && !simple && (fuera ? <Equis t={13} g={2.4} /> : <Visto />)}{children}
     </button>
   )

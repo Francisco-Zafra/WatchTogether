@@ -9,17 +9,22 @@ export const vistasEmitidas = (i: Item) => emitidas(i).filter(t => i.temporadasV
 export const siguienteTemporada = (i: Item) => emitidas(i).find(t => !i.temporadasVistas.includes(t.numero))?.numero ?? null
 
 /** Quien ha empezado la serie. El estado común sale solo de ellos: si la ve uno, el otro no la frena. */
-export const participantes = (i: Item) => { const e = emitidas(i); return Object.keys(i.temporadasPor).filter(u => e.some(t => i.temporadasPor[u].includes(t.numero))) }
+export const participantes = (i: Item) => {
+  const e = emitidas(i), usuarios = i.personalDe ? [i.personalDe] : Object.keys(i.temporadasPor)
+  return usuarios.filter(u => e.some(t => i.temporadasPor[u]?.includes(t.numero)))
+}
 const enteraPor = (i: Item, por: Record<string, number[]>, u: string) => { const e = emitidas(i); return e.length > 0 && e.every(t => por[u]?.includes(t.numero)) }
 /** La primera que le falta a alguno: por ahí se sigue cuando la veis juntos. */
 export const siguienteJuntos = (i: Item) => { const p = participantes(i); return emitidas(i).find(t => p.some(u => !i.temporadasPor[u].includes(t.numero)))?.numero ?? null }
 /** Uno la ha visto entera y el otro nada: se puede volver a poner en Pendientes para verla juntos. */
 export function vistaSolo(i: Item): string | null {
-  const p = i.tipo === 'movie' ? Object.keys(i.vistaPor) : participantes(i)
+  const p = i.tipo === 'movie' ? personasQueVieron(i) : participantes(i)
   return p.length === 1 && (i.tipo === 'movie' || enteraPor(i, i.temporadasPor, p[0])) ? p[0] : null
 }
+export const personasQueVieron = (i: Item) => Object.keys(i.vistaPor).filter(uid => i.vistaPor[uid] && (!i.personalDe || uid === i.personalDe))
 /** De quién son las estrellas al valorar. */
 export function quienValora(i: Item, todos: string[]): string[] {
+  if (i.personalDe) return [i.personalDe]
   const p = i.estado === 'vista' && i.estadoSerie !== 'abandonada' ? Object.keys(i.vistaPor) : i.tipo === 'tv' ? participantes(i) : []
   return p.length ? p : todos
 }
@@ -61,7 +66,8 @@ export function cambioTemporada(i: Item, n: number, vista: boolean, quien: strin
   const temporadasPor = vista ? sumar(i, quien, [n]) : { ...i.temporadasPor, ...Object.fromEntries(quien.map(u => [u, (i.temporadasPor[u] ?? []).filter(x => x !== n)])) }
   const { estadoSerie, completa } = estadoPorTemporadas(i, temporadasPor)
   return { completa, cambio: {
-    temporadasPor, estadoSerie, estado: pestañaDe(estadoSerie), vistaPor: Object.fromEntries(Object.entries(i.vistaPor).filter(([u]) => enteraPor(i, temporadasPor, u))),
+    temporadasPor, estadoSerie, estado: pestañaDe(estadoSerie),
+    vistaPor: Object.fromEntries(Object.entries(i.vistaPor).filter(([u]) => (i.personalDe && u !== i.personalDe) || enteraPor(i, temporadasPor, u))),
     ...(estadoSerie === 'abandonada' ? {} : { vistaEn: null }),
   } }
 }

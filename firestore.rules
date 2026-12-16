@@ -10,6 +10,10 @@ service cloud.firestore {
     match /usuarios/{uid} {
       allow read: if esDeCasa();
       allow write: if esDeCasa() && request.auth.uid == uid;
+      match /items/{id} {
+        allow read, update, delete: if esDeCasa() && request.auth.uid == uid;
+        allow create: if esDeCasa() && request.auth.uid == uid && !existsAfter(/databases/$(db)/documents/items/$(id));
+      }
     }
     match /ajustes/{doc}  { allow read, write: if esDeCasa(); }
     match /items/{id}     { allow read, write: if esDeCasa(); }

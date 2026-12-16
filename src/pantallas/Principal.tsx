@@ -4,7 +4,7 @@ import { nombreDe, useApp, useUsuarios } from '../lib/almacen'
 import { cerrarAviso } from '../lib/acciones'
 import { abrir, irPestaña, useCapa, usePestaña } from '../lib/nav'
 import { chipsDe, ESTADOS_HOJA, DURACIONES, NOTAS, ORDENES, ordenar, pasaFiltros, SIN_FILTROS, TEMPS, type Filtros, type Orden } from '../lib/filtros'
-import { avisosDe, dejadaEn, emitidas, NOMBRE_ESTADO, proximo, temporadaNueva, vistasEmitidas, type Aviso } from '../lib/series'
+import { avisosDe, dejadaEn, emitidas, NOMBRE_ESTADO, personasQueVieron, proximo, temporadaNueva, vistasEmitidas, type Aviso } from '../lib/series'
 import { año, durChip, duracion, plano, unir } from '../lib/formato'
 import { Avatar, Chip, Fallo, Grupo, Hoja, HojaOpciones, Nota, Poster } from '../ui/base'
 import { Calendario, Cartas, Claqueta, Engranaje, Equis, Estrella, Filtro, Lupa, Mas, Ojo, Ordenar, Tele } from '../ui/iconos'
@@ -107,7 +107,8 @@ function Buscador({ texto, cambiar, cerrar }: { texto: string; cambiar: (t: stri
 
 /** En Vistas, el cartel dice quién la ha visto y vuestra nota media. */
 function Quien({ i }: { i: Item }) {
-  const usuarios = useUsuarios(), quien = usuarios.filter(u => i.vistaPor[u.uid]), v = Object.values(i.valoraciones), dos = quien.length > 1
+  const usuarios = useUsuarios(), vistos = personasQueVieron(i), quien = usuarios.filter(u => vistos.includes(u.uid)), dos = quien.length > 1
+  const v = Object.entries(i.valoraciones).filter(([uid]) => !i.personalDe || uid === i.personalDe).map(([, nota]) => nota)
   return (
     <div style={css("position:absolute;left:0;right:0;top:0;height:34px;padding:0 10px;display:flex;align-items:center;justify-content:space-between;border-radius:6px 6px 0 0;background:linear-gradient(180deg,rgba(12,9,9,.92),rgba(12,9,9,.6));font:600 12px 'Inter',sans-serif;color:#f4ecdc")}>
       <span style={css('display:inline-flex;align-items:center;gap:6px')}><span style={css(`display:flex;color:${dos ? '#f1cd77' : '#ddd2bf'}`)}><Ojo t={15} /></span>{dos ? 'Los dos' : quien[0] && `Solo ${quien[0].nombre}`}</span>
@@ -146,6 +147,7 @@ const Cartel = ({ i, children, apagada }: { i: Item; children: ReactNode; apagad
   <div style={css('position:relative')}>
     <Poster t={i} w="100%" h="auto" estilo={`aspect-ratio:167/250;${apagada ? 'filter:grayscale(.7) brightness(.75)' : ''}`} />
     {i.estado === 'vista' && !apagada ? <Quien i={i} /> : <div style={css('position:absolute;left:8px;top:8px;display:flex;gap:5px')}>{i.nota > 0 && <Nota n={i.nota} />}{children}</div>}
+    {i.personalDe && <span className="tag gold" style={css('position:absolute;left:8px;bottom:8px')}>Para mí</span>}
   </div>
 )
 

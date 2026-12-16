@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { browserLocalPersistence, browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, initializeAuth, indexedDBLocalPersistence, onAuthStateChanged, signInWithCredential, signInWithPopup, signOut } from 'firebase/auth'
-import { collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, setDoc, updateDoc, where } from 'firebase/firestore'
+import { collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore'
 import type { Nube } from './nube'
 
 // No es un secreto: identifica el proyecto. Quien protege los datos son las reglas.
@@ -44,6 +44,23 @@ export const nubeFirebase: Nube = {
       s => cb(s.docs.map(d => ({ ...d.data(), id: d.id })), s.metadata.fromCache), e => error?.(e.code))
   },
   poner: (ruta, d) => setDoc(doc(db, ruta), d),
+  editar: (ruta, cambio, rutaEnConflicto) => runTransaction(db, async tx => {
+    const ref = doc(db, ruta)
+    if (rutaEnConflicto && (await tx.get(doc(db, rutaEnConflicto))).exists()) return false
+    const actual = (await tx.get(ref)).data() ?? null, datos = cambio(actual)
+    if (!datos) return false
+    tx.set(ref, { ...actual, ...datos })
+    return true
+  }),
+  mover: (origen, destino, combinar) => runTransaction(db, async tx => {
+    const de = doc(db, origen), a = doc(db, destino)
+    const datos = (await tx.get(de)).data()
+    if (!datos) return false
+    const movidos = combinar(datos, (await tx.get(a)).data() ?? null)
+    if (!movidos) return false
+    tx.set(a, movidos); tx.delete(de)
+    return true
+  }),
   mezclar: (ruta, d) => setDoc(doc(db, ruta), d, { merge: true }),
   actualizar: (ruta, d) => updateDoc(doc(db, ruta), Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? deleteField() : v]))),
   borrar: ruta => deleteDoc(doc(db, ruta)),

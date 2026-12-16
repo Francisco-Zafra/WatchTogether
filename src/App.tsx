@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useApp } from './lib/almacen'
-import { usePila, type Pantalla } from './lib/nav'
+import { cerrarPantalla, clavePantalla, usePila, type Pantalla } from './lib/nav'
 import { Mensaje } from './ui/base'
 import { css } from './ui/css'
 import { Login, SinAcceso } from './pantallas/Login'
@@ -16,15 +16,15 @@ import { EnSesion, Invitacion } from './swipe/EnSesion'
 function pintar(x: Pantalla): ReactNode {
   switch (x.p) {
     case 'anadir': return <Anadir />
-    case 'ficha': return <Ficha id={x.id} suelto={x.suelto} />
-    case 'valorar': return <Valorar id={x.id} />
+    case 'ficha': return <Ficha id={x.id} suelto={x.suelto} alCerrar={() => cerrarPantalla(x)} />
+    case 'valorar': return <Valorar id={x.id} alCerrar={() => cerrarPantalla(x)} />
     case 'ajustes': return <Ajustes />
     case 'perfil': return <Perfil />
     case 'atajos': return <Atajos />
     case 'atajo': return <EditarAtajo id={x.id} />
     case 'swipe': return <Config />
     case 'solo': return <Solo tipo={x.tipo} filtros={x.filtros} />
-    case 'sesion': return <EnSesion id={x.id} />
+    case 'sesion': return <EnSesion id={x.id} alCerrar={() => cerrarPantalla(x)} />
   }
 }
 
@@ -38,7 +38,7 @@ export function App() {
       {fase === 'sinAcceso' && <SinAcceso />}
       {fase === 'dentro' && <>
         <div className="capa" style={{ isolation: 'isolate' }}><Principal /></div>
-        {pila.map((x, n) => <div key={n + x.p} className="capa" style={{ zIndex: 30 + n }}>{pintar(x)}</div>)}
+        {pila.map((x, n) => <div key={clavePantalla(x)} className="capa" style={{ zIndex: 30 + n }}>{pintar(x)}</div>)}
         <Invitacion />
       </>}
       <Telon abierto={fase !== 'cargando'} quieto={reducir || sistema} />

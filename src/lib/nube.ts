@@ -9,6 +9,8 @@ export interface Nube {
   doc(ruta: string, cb: (d: Datos | null, deCache: boolean) => void, error?: (codigo: string) => void): () => void
   col(ruta: string, cb: (filas: Fila[], deCache: boolean) => void, error?: (codigo: string) => void, donde?: [campo: string, valores: string[]]): () => void
   poner(ruta: string, d: object): Promise<void>
+  editar(ruta: string, cambio: (actual: Datos | null) => Datos | null, rutaEnConflicto?: string): Promise<boolean>
+  mover(origen: string, destino: string, combinar: (actual: Datos, anterior: Datos | null) => Datos | null): Promise<boolean>
   mezclar(ruta: string, d: object): Promise<void>
   /** Claves con puntos para tocar un campo dentro de un mapa. `undefined` borra el campo. */
   actualizar(ruta: string, d: Datos): Promise<void>

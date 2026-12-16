@@ -4,6 +4,7 @@ import { alDiaDe, cambioEstadoSerie, cambioVerJuntos, cambioVistaPor, estadoPorT
 import { AJUSTES, pasaAtajos, pasaFiltros, SIN_ATAJO, SIN_FILTROS } from './filtros'
 import { barajarPor, tamTitulo } from './formato'
 import { aTitulo } from './tmdb'
+import { cartelera, combinarHistorial } from './lista'
 
 const dia = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)
 const serie = (x: Partial<Item> = {}): Item => ({
@@ -13,6 +14,24 @@ const serie = (x: Partial<Item> = {}): Item => ({
   estado: 'viendo', estadoSerie: 'viendo', origen: 'backlog', añadidaPor: 'f', añadidaEn: 0, notas: {}, temporadasPor: { f: [1], e: [1] }, temporadasVistas: [1], vistaPor: {}, vistaEn: null, valoraciones: {}, ...x,
 })
 const peli = (x: Partial<Item> = {}) => serie({ id: 'movie_1', tipo: 'movie', estadoSerie: null, estado: 'pendiente', duracion: 100, duracionEpisodio: null, temporadas: [], temporadasPor: {}, temporadasVistas: [], ...x })
+
+it('muestra una sola ficha por título y da prioridad a la compartida', () => {
+  const compartida = peli()
+  const repetida = peli({ id: 'mio_movie_1', personalDe: 'f', estado: 'vista' })
+  const personal = peli({ id: 'mio_movie_2', tmdbId: 2, personalDe: 'f' })
+
+  expect(cartelera([compartida], [repetida, personal])).toEqual([compartida, personal])
+  expect(cartelera([], [repetida, personal])).toEqual([repetida, personal])
+})
+
+it('conserva notas y progreso al mover a una lista personal con una copia anterior', () => {
+  const compartida = serie({ notas: { f: { texto: 'antigua', fecha: 1 }, e: { texto: 'común', fecha: 3 } }, temporadasPor: { f: [2], e: [1] } })
+  const personal = serie({ notas: { f: { texto: 'actual', fecha: 2 } }, temporadasPor: { f: [1] }, vistaPor: { f: 1 }, valoraciones: { f: 4 } })
+
+  expect(combinarHistorial(compartida, personal)).toEqual({
+    notas: { f: { texto: 'actual', fecha: 2 }, e: { texto: 'común', fecha: 3 } }, temporadasPor: { f: [1, 2], e: [1] }, vistaPor: { f: 1 }, valoraciones: { f: 4 },
+  })
+})
 
 describe('series', () => {
   it('avisa de la temporada nueva y no cuenta la que aún no ha salido', () => {
@@ -69,6 +88,11 @@ describe('visto por cada uno', () => {
     expect(vistas.filter(i => pasaFiltros(i, soloFran))).toEqual([deFran])
     expect(vistas.filter(i => pasaFiltros(i, soloElena))).toEqual([deElena])
   })
+  it('en una ficha personal cuenta el visionado del dueño aunque conserve historia compartida', () => {
+    const i = peli({ estado: 'vista', personalDe: 'f', vistaPor: { f: 1, e: 2 } })
+    expect(pasaFiltros(i, { ...SIN_FILTROS, vistaSoloPor: 'f' })).toBe(true)
+    expect(pasaFiltros(i, { ...SIN_FILTROS, vistaSoloPor: 'e' })).toBe(false)
+  })
 })
 describe('swipe', () => {
   const f = { ...SIN_ATAJO, durMaxPeli: 105, durMaxEpisodio: 30 }
@@ -81,6 +105,10 @@ describe('swipe', () => {
   it('lo visto y lo abandonado no entra', () => {
     expect(pasaAtajos(peli({ estado: 'vista' }), 'ambos', [])).toBe(false)
     expect(pasaAtajos(serie({ estado: 'vista', estadoSerie: 'abandonada' }), 'ambos', [])).toBe(false)
+  })
+  it('el swipe en pareja excluye los pendientes personales', () => {
+    expect(pasaAtajos(peli({ personalDe: 'f' }), 'ambos', [])).toBe(false)
+    expect(pasaAtajos(peli(), 'ambos', [])).toBe(true)
   })
   it('vienen los tres atajos', () => expect(AJUSTES.atajos).toHaveLength(3))
 })

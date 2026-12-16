@@ -3,7 +3,7 @@ import type { Sesion, Titulo, Votos } from '../lib/tipos'
 import { useApp, useOtro } from '../lib/almacen'
 import { nube } from '../lib/nube'
 import { marcarVista } from '../lib/acciones'
-import { abrir, cerrar, usePila } from '../lib/nav'
+import { abrir, usePila } from '../lib/nav'
 import { elegir, guardarSorpresa, pasarA, porRecuperar, sinParecida, unirse, vigente, votar } from '../lib/sesion'
 import { Equis } from '../ui/iconos'
 import { css } from '../ui/css'
@@ -13,7 +13,7 @@ import { Mesa, type DatosCarta } from './Carta'
 import { Casi, Esperando, FinMatches, Match } from './Finales'
 import { Sala } from './Sala'
 
-export function EnSesion({ id }: { id: string }) {
+export function EnSesion({ id, alCerrar }: { id: string; alCerrar: () => void }) {
   const yo = useApp(e => e.cuenta!.uid), otro = useOtro(), items = useApp(e => e.items)
   const [s, setS] = useState<Sesion | null>(null), [mios, setMios] = useState<Votos | null>(null), [suyos, setSuyos] = useState<Votos | null>(null)
   const otroUid = otro?.uid
@@ -28,7 +28,7 @@ export function EnSesion({ id }: { id: string }) {
   useEffect(() => () => { if (viva.current) pasarA(id, 'terminada') }, [id])
   useEffect(() => {
     if (s?.estado !== 'terminada') return
-    cerrar()
+    alCerrar()
     if (s.elegida) abrir({ p: 'ficha', id: s.elegida, suelto: s.sorpresas[s.elegida] })
   }, [s?.estado])
 
@@ -95,7 +95,10 @@ export function EnSesion({ id }: { id: string }) {
         votar(id, c, lado === 'der'); if (lado === 'der' && s.sorpresas[c]) setPorGuardar(c)
       }} />
       {viendo && <HojaVista t={s.sorpresas[viendo]} cerrar={() => { setViendo(null); setDevuelta(devuelta + 1) }}
-        guardar={(nota, temps) => { marcarVista(sinParecida(s.sorpresas[viendo]), nota, temps); votar(id, viendo, false); setViendo(null) }} />}
+        guardar={async (nota, temps) => {
+          if (!await marcarVista(sinParecida(s.sorpresas[viendo]), nota, temps)) throw new Error('No se pudo registrar la ficha')
+          votar(id, viendo, false); setViendo(null)
+        }} />}
       {pregunta}
     </div>
   )

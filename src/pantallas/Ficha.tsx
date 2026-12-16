@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { EstadoSerie, Item, Proveedor, Titulo } from '../lib/tipos'
-import { nombreDe, refrescar, useApp, useUsuarios, yo } from '../lib/almacen'
-import { añadir, borrar, escribirNota, estadoPeli, estadoSerie, marcarTemporada, marcarVista, verJuntos } from '../lib/acciones'
-import { abrir, cerrar } from '../lib/nav'
+import { avisar, intentar, nombreDe, refrescar, useApp, useUsuarios, yo } from '../lib/almacen'
+import { añadir, borrar, escribirNota, estadoPeli, estadoSerie, marcarTemporada, marcarVista, moverDeLista, verJuntos } from '../lib/acciones'
+import { abrir } from '../lib/nav'
 import { imagen } from '../lib/tmdb'
 import { aFecha, año, DIA, diaCorto, diasHasta, diaSemana, duracion, inicial, iniciales, nota as fNota, unir, tamTitulo } from '../lib/formato'
 import { codigoEpisodio, emitidas, NOMBRE_ESTADO, proximo, siguienteTemporada, temporadaNueva, vistaSolo } from '../lib/series'
 import { Avatar, Bocadillo, HojaOpciones, Poster, useDeslizarCerrar } from '../ui/base'
 import { HojaVista } from '../ui/HojaVista'
-import { Abajo, Calendario, Derecha, Entrada, Estrella, Globo, Lapiz, Lugar, Mas, Mazo, Ojo, Papelera, Play, Visto } from '../ui/iconos'
+import { Abajo, Calendario, Derecha, Entrada, Estrella, Globo, Lapiz, Lugar, Mas, Mazo, Ojo, Papelera, Play, Puntos, Visto } from '../ui/iconos'
 import { css } from '../ui/css'
 
 export const verTrailer = (clave: string) => window.open(`https://www.youtube.com/watch?v=${clave}`, '_blank', 'noopener')
@@ -29,21 +29,32 @@ const ENLACE = "align-self:flex-start;border:0;background:none;padding:0;font:60
 const ESTADO_PELI = { pendiente: 'Pendiente', viendo: 'Viendo', vista: 'Vista' }
 
 /** `suelto` sirve para mirar una sugerencia que aún no está en vuestra lista. */
-export function Ficha({ id, suelto }: { id: string; suelto?: Titulo }) {
+export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; alCerrar: () => void }) {
   const item = useApp(e => e.items?.find(i => i.id === id))
+  const cargada = useApp(e => e.items !== null)
   const t: Titulo | undefined = item ?? suelto
   const caja = useRef<HTMLDivElement>(null)
-  const [globo, setGlobo] = useState<'donde' | 'notas' | null>(null), [hoja, setHoja] = useState<'estado' | 'borrar' | null>(null)
-  useDeslizarCerrar(caja, cerrar)
-  useEffect(() => { if (item) void refrescar(item, 7 * DIA) }, [id])
+  const [globo, setGlobo] = useState<'donde' | 'notas' | 'opciones' | null>(null), [hoja, setHoja] = useState<'estado' | 'borrar' | 'privatizar' | null>(null)
+  const [moviendo, setMoviendo] = useState(false)
+  useDeslizarCerrar(caja, alCerrar)
+  useEffect(() => { if (item) void refrescar(item, 7 * DIA) }, [id, !!item])
   // Si el otro la borra mientras la miras, se cierra sola.
-  useEffect(() => { if (!t) cerrar() }, [!t])
+  useEffect(() => { if (cargada && !t) alCerrar() }, [cargada, !t, alCerrar])
   if (!t) return <div ref={caja} />
   const serie = t.tipo === 'tv', n = item ? temporadaNueva(item) : null
   const estado = item && (serie ? NOMBRE_ESTADO[item.estadoSerie!] : ESTADO_PELI[item.estado])
   const solo = item ? vistaSolo(item) : null
   const temps = emitidas(t).length || t.temporadas.length
-  const notas = Object.keys(item?.notas ?? {}).length
+  const notas = item?.personalDe ? Number(!!item.notas[item.personalDe]) : Object.keys(item?.notas ?? {}).length
+  const elegir = (accion: 'estado' | 'borrar' | 'privatizar') => { setGlobo(null); setHoja(accion) }
+  const mover = async () => {
+    if (!item || moviendo) return
+    setGlobo(null); setMoviendo(true)
+    try {
+      const movido = await moverDeLista(item)
+      avisar(movido ? item.personalDe ? 'Movida a Para los dos' : 'Movida a Para mí' : 'La lista ha cambiado. Vuelve a abrir la ficha')
+    } catch { avisar('No se ha podido mover') } finally { setMoviendo(false) }
+  }
 
   return (
     <div ref={caja} className="scr capa sube">
@@ -73,22 +84,33 @@ export function Ficha({ id, suelto }: { id: string; suelto?: Titulo }) {
               {globo === 'notas' && item && <Notas i={item} cerrar={() => setGlobo(null)} />}
             </div>
           </div>
-          {item && !serie && solo ? <QuienLaHaVisto i={item} /> : item?.estado === 'vista' && item.estadoSerie !== 'abandonada' && <Valoracion i={item} />}
+          {item?.personalDe && <span className="tag gold" style={css('align-self:flex-start')}>Para mí</span>}
+          {item && !item.personalDe && !serie && solo ? <QuienLaHaVisto i={item} /> : item?.estado === 'vista' && item.estadoSerie !== 'abandonada' && <Valoracion i={item} />}
           {serie && <Temporadas t={t} item={item} />}
           {t.sinopsis && <Sinopsis key={id} texto={t.sinopsis} />}
           <Reparto t={t} />
         </div>
       </div>
-      <div style={css('position:absolute;left:0;right:0;top:0;z-index:5;padding:var(--sat) 16px 0;pointer-events:none')}>
+      <div style={css(`position:absolute;left:0;right:0;top:0;z-index:${globo === 'opciones' ? 12 : 5};padding:var(--sat) 16px 0;pointer-events:none`)}>
         <div className="grab" style={css('position:absolute;left:50%;margin-left:-20px;top:10px;margin-top:0;background:rgba(255,255,255,.55)')} />
         <div style={css('display:flex;justify-content:space-between;margin-top:5px')}>
-          <button className="ib" aria-label="Cerrar ficha" onClick={cerrar} style={css(REDONDO)}><Abajo t={22} /></button>
-          {item && <button className="ib" aria-label="Borrar" onClick={() => setHoja('borrar')} style={css(REDONDO)}><Papelera /></button>}
+          <button className="ib" aria-label="Cerrar ficha" onClick={alCerrar} style={css(REDONDO)}><Abajo t={22} /></button>
+          {item && <div style={css('position:relative;pointer-events:auto')} onKeyDown={e => { if (e.key === 'Escape') setGlobo(null) }}>
+            <button type="button" className="ib" aria-label="Opciones de la ficha" aria-haspopup="dialog" aria-expanded={globo === 'opciones'} disabled={moviendo}
+              onClick={() => setGlobo(globo === 'opciones' ? null : 'opciones')} style={css(REDONDO)}><Puntos /></button>
+            {globo === 'opciones' && <Bocadillo cerrar={() => setGlobo(null)} etiqueta="Opciones de la ficha" caja="right:0;top:56px;width:236px;padding:4px 12px" pico="right:14px">
+              <button type="button" className="row" onClick={() => elegir('estado')} style={css('min-height:48px;justify-content:flex-start;gap:12px')}><Lapiz t={18} />Cambiar estado</button>
+              <button type="button" className="row" onClick={() => item.personalDe ? void mover() : elegir('privatizar')} style={css('min-height:48px;justify-content:flex-start;gap:12px')}><Mazo t={18} />{item.personalDe ? 'Mover a Para los dos' : 'Mover a Para mí'}</button>
+              <button type="button" className="row" onClick={() => elegir('borrar')} style={css('min-height:48px;justify-content:flex-start;gap:12px;color:#ff8c8c')}><Papelera t={18} />Eliminar</button>
+            </Bocadillo>}
+          </div>}
         </div>
       </div>
       <Pie t={t} item={item} estado={estado} elegirEstado={() => setHoja('estado')} />
-      {hoja === 'borrar' && <HojaOpciones titulo={`¿Borrar ${t.titulo}?`} cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Borrar', rojo: true }, { v: 'no', texto: 'Cancelar' }]}
-        elegir={v => { if (v === 'si') { cerrar(); borrar(id) } }} />}
+      {hoja === 'privatizar' && <HojaOpciones titulo="¿Quitar de la lista compartida?" cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Mover a Para mí' }, { v: 'no', texto: 'Cancelar' }]}
+        elegir={v => { if (v === 'si') void mover() }} />}
+      {hoja === 'borrar' && <HojaOpciones titulo={`¿Eliminar ${t.titulo}?`} cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Eliminar', rojo: true }, { v: 'no', texto: 'Cancelar' }]}
+        elegir={v => { if (v === 'si' && item) { alCerrar(); borrar(item) } }} />}
       {hoja === 'estado' && item && (serie
         ? <HojaOpciones titulo="Estado" valor={item.estadoSerie!} cerrar={() => setHoja(null)} opciones={(Object.keys(NOMBRE_ESTADO) as EstadoSerie[]).map(v => ({ v, texto: NOMBRE_ESTADO[v] }))}
             elegir={v => { if (v === item.estadoSerie) return; if (v === 'terminada') abrir({ p: 'valorar', id }); else estadoSerie(item, v) }} />
@@ -100,17 +122,17 @@ export function Ficha({ id, suelto }: { id: string; suelto?: Titulo }) {
 
 function Pie({ t, item, estado, elegirEstado }: { t: Titulo; item?: Item; estado?: string; elegirEstado: () => void }) {
   const enCurso = item?.tipo === 'tv' && item.estadoSerie !== 'abandonada' && item.estadoSerie !== 'terminada'
-  const usuarios = useUsuarios(), otro = usuarios.find(u => u.uid !== yo())?.uid
+  const usuarios = useUsuarios(), otro = item?.personalDe ? undefined : usuarios.find(u => u.uid !== yo())?.uid
   // Por donde vas tú; si tú ya vas al día y la otra persona no, por donde va ella.
   const suya = item && otro ? siguienteTemporada({ ...item, temporadasVistas: item.temporadasPor[otro] ?? [] }) : null
   const mia = item ? siguienteTemporada(item) : null, sig = enCurso ? mia ?? (item.estadoSerie === 'al_dia' ? null : suya) : null
   // La marca vale para todo el que vaya por esa temporada.
   const van = [...(mia === sig ? [yo()] : []), ...(otro && suya === sig ? [otro] : [])]
-  const juntos = item && item.estado !== 'pendiente' && item.estadoSerie !== 'abandonada' && vistaSolo(item) !== null && usuarios.length > 1
+  const juntos = item && otro && item.estado !== 'pendiente' && item.estadoSerie !== 'abandonada' && vistaSolo(item) !== null
   const oro = (icono: ReactNode, texto: string, f: () => void) => <span className="glow g" style={css('flex:1')}><button className="btn gold" onClick={f} style={css('flex:1')}>{icono}{texto}</button></span>
-  const principal = !item ? oro(<Mas t={20} />, 'Añadir', () => añadir(t, ''))
+  const principal = !item ? oro(<Mas t={20} />, 'Añadir', () => intentar(añadir(t, '').then(ok => { if (!ok) avisar('Ya está en cartel') })))
     : juntos ? oro(<Mazo t={20} g={1.8} />, 'Verla juntos', () => verJuntos(item))
-    : item.tipo === 'movie' ? item.estado !== 'vista' && oro(<Entrada />, 'Ya la vimos', () => abrir({ p: 'valorar', id: item.id }))
+    : item.tipo === 'movie' ? item.estado !== 'vista' && oro(<Entrada />, item.personalDe ? 'Ya la he visto' : 'Ya la vimos', () => abrir({ p: 'valorar', id: item.id }))
     : sig !== null && oro(<Visto t={20} g={2.4} />, `Marcar T${sig} vista`, () => { if (marcarTemporada(item, sig, true, van)) abrir({ p: 'valorar', id: item.id }) })
   return (
     <div style={css('position:absolute;left:0;right:0;bottom:0;z-index:9;padding:36px 20px calc(var(--sab) + 34px);display:flex;gap:10px;background:linear-gradient(180deg,rgba(12,9,9,0),#0c0909 38%)')}>
@@ -139,7 +161,7 @@ function DondeVerla({ p, cerrar }: { p: Proveedor[]; cerrar: () => void }) {
 function Notas({ i, cerrar }: { i: Item; cerrar: () => void }) {
   const usuarios = useUsuarios(), mia = i.notas[yo()]?.texto ?? ''
   const [editando, setEditando] = useState(false), [texto, setTexto] = useState(mia)
-  const con = usuarios.filter(u => i.notas[u.uid] && !(editando && u.uid === yo())).sort((a, b) => i.notas[a.uid].fecha - i.notas[b.uid].fecha)
+  const con = usuarios.filter(u => i.notas[u.uid] && (!i.personalDe || u.uid === i.personalDe) && !(editando && u.uid === yo())).sort((a, b) => i.notas[a.uid].fecha - i.notas[b.uid].fecha)
   return (
     <Bocadillo cerrar={cerrar} etiqueta="Vuestras notas" caja="right:0;width:300px;padding:16px;gap:12px" pico="right:20px">
       {con.map((u, n) => (
@@ -153,7 +175,7 @@ function Notas({ i, cerrar }: { i: Item; cerrar: () => void }) {
       ))}
       {editando ? <>
         <textarea autoFocus rows={3} maxLength={280} aria-label="Tu nota" value={texto} onChange={e => setTexto(e.target.value)} style={css("width:100%;resize:none;border:0;outline:0;border-radius:12px;padding:10px 12px;background:rgba(244,236,220,.08);font:italic 400 16px/1.4 Georgia,'Times New Roman',serif;color:#f6e8cf")} />
-        <button className="tap" onClick={() => { escribirNota(i.id, texto); setEditando(false) }} style={css(ENLACE + 'min-height:32px;font-size:13px')}>Guardar</button>
+        <button className="tap" onClick={() => { escribirNota(i, texto); setEditando(false) }} style={css(ENLACE + 'min-height:32px;font-size:13px')}>Guardar</button>
       </> : <button className="tap" onClick={() => setEditando(true)} style={css(ENLACE + 'display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:13px')}><Lapiz />Escribir la mía</button>}
     </Bocadillo>
   )
@@ -167,7 +189,7 @@ function Valoracion({ i }: { i: Item }) {
   const usuarios = useUsuarios()
   return (
     <section style={css('display:flex;flex-direction:column;gap:12px')}>
-      {usuarios.filter(u => i.valoraciones[u.uid]).map(u => (
+      {usuarios.filter(u => i.valoraciones[u.uid] && (!i.personalDe || u.uid === i.personalDe)).map(u => (
         <div key={u.uid} style={css('display:flex;align-items:center;gap:14px')}>
           <Avatar u={u} t={34} f={16} /><span style={css("flex:1;font:600 16px 'Inter',sans-serif")}>{u.nombre}</span>
           <span role="img" aria-label={`${i.valoraciones[u.uid]} de 5`} style={css('display:flex;gap:3px')}>{[1, 2, 3, 4, 5].map(n => <Estrella key={n} t={20} vacia={n > i.valoraciones[u.uid]} />)}</span>
@@ -194,20 +216,23 @@ function QuienLaHaVisto({ i }: { i: Item }) {
               <Avatar u={u} t={36} f={17} />
               <span style={css('flex:1;display:flex;flex-direction:column;gap:3px;min-width:0')}><span style={css("font:600 16px 'Inter',sans-serif;color:#f4ecdc")}>{u.nombre}</span><span style={css("font:400 13px 'Inter',sans-serif;color:#b5a893")}>{cuando ? `La vio el ${diaCorto(new Date(cuando))}` : 'Sin ver'}</span></span>
               {cuando ? <span role="img" aria-label={v ? `${v} de 5` : 'Sin nota'} style={css('display:flex;gap:2px')}>{[1, 2, 3, 4, 5].map(x => <Estrella key={x} t={16} vacia={x > v} />)}</span>
-                : <button className="btn ghost" onClick={() => tuya ? setMia(true) : marcarVista(i, v || null, [], u.uid)} style={css('height:40px;padding:0 14px;font-size:14px;gap:6px')}><Ojo />También la vio</button>}
+                : <button className="btn ghost" onClick={() => tuya ? setMia(true) : intentar(marcarVista(i, v || null, [], { quien: u.uid }))} style={css('height:40px;padding:0 14px;font-size:14px;gap:6px')}><Ojo />También la vio</button>}
               {n < usuarios.length - 1 && <span aria-hidden="true" style={css('position:absolute;left:64px;right:0;bottom:0;height:1px;background:rgba(244,236,220,.07)')} />}
             </div>
           )
         })}
       </div>
       {/* La sección va dentro del scroll; la hoja tiene que ir por encima de toda la ficha. */}
-      {mia && createPortal(<div className="capa" style={css('z-index:70')}><HojaVista t={i} nota={i.valoraciones[yo()]} cerrar={() => setMia(false)} guardar={nota => { marcarVista(i, nota, []); setMia(false) }} /></div>, document.querySelector('.app')!)}
+      {mia && createPortal(<div className="capa" style={css('z-index:70')}><HojaVista t={i} nota={i.valoraciones[yo()]} cerrar={() => setMia(false)} guardar={async nota => {
+        if (!await marcarVista(i, nota, [])) throw new Error('La ficha ya no está en la lista')
+        setMia(false)
+      }} /></div>, document.querySelector('.app')!)}
     </section>
   )
 }
 
 function Temporadas({ t, item }: { t: Titulo; item?: Item }) {
-  const usuarios = useUsuarios(), [todas, setTodas] = useState(false)
+  const usuarios = useUsuarios().filter(u => !item?.personalDe || u.uid === item.personalDe), [todas, setTodas] = useState(false)
   const lista = emitidas(t).reverse(), p = proximo(t), ultima = lista[0]
   if (!lista.length && !p) return null
   const nueva = item?.estado === 'viendo' && lista.length > 1 && diasHasta(ultima.fecha!) >= -180 && !item.temporadasVistas.includes(ultima.numero) ? ultima.numero : null

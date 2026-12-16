@@ -8,12 +8,19 @@ import { Estrella, Visto } from './iconos'
 import { css } from './css'
 
 /** "Ya la has visto": tu nota (opcional) y, si es serie, qué temporadas. Cerrarla sin "Seguir" no guarda nada. */
-export function HojaVista({ t, nota, vistas, guardar, cerrar }: { t: Titulo; nota?: number; vistas?: number[]; guardar: (nota: number | null, temporadas: number[]) => void; cerrar: () => void }) {
+export function HojaVista({ t, nota, vistas, guardar, cerrar }: { t: Titulo; nota?: number; vistas?: number[]; guardar: (nota: number | null, temporadas: number[]) => void | Promise<void>; cerrar: () => void }) {
   const yo = useYo(), serie = t.tipo === 'tv', todas = emitidas(t).map(x => x.numero)
   const [n, setN] = useState(nota ?? 0), [temps, setTemps] = useState(vistas?.length ? vistas : todas)
+  const [guardando, setGuardando] = useState(false), [fallo, setFallo] = useState(false)
   const llenas = todas.every(x => temps.includes(x)), conTemps = serie && todas.length > 0
+  const guardarVista = async () => {
+    if (guardando) return
+    setGuardando(true); setFallo(false)
+    try { await guardar(n || null, temps) }
+    catch { setFallo(true) } finally { setGuardando(false) }
+  }
   return (
-    <Hoja cerrar={cerrar} etiqueta="Ya la has visto" estilo={`min-height:min(${conTemps ? 590 : 396}px,calc(100% - var(--sat) - 10px))`}>
+    <Hoja cerrar={() => { if (!guardando) cerrar() }} etiqueta="Ya la has visto" estilo={`min-height:min(${conTemps ? 590 : 396}px,calc(100% - var(--sat) - 10px))`}>
       <div className="scroll-hoja" style={css('flex:1;padding:22px 24px;display:flex;flex-direction:column;gap:22px')}>
         <div style={css('display:flex;gap:14px;align-items:center')}>
           <Poster t={t} w={56} h={84} r={4} />
@@ -53,7 +60,10 @@ export function HojaVista({ t, nota, vistas, guardar, cerrar }: { t: Titulo; not
           </div>
         </section>
       </div>
-      <div style={css('flex:none;padding:0 24px calc(var(--sab) + 34px)')}><span className="glow g"><button className="btn gold" disabled={conTemps && !temps.length} onClick={() => guardar(n || null, temps)} style={css('height:56px')}>Seguir</button></span></div>
+      <div style={css('flex:none;padding:0 24px calc(var(--sab) + 34px)')}>
+        {fallo && <p role="alert" style={css('color:#ff9b9b')}>No se ha podido guardar</p>}
+        <span className="glow g"><button className="btn gold" disabled={guardando || (conTemps && !temps.length)} onClick={() => void guardarVista()} style={css('height:56px')}>Seguir</button></span>
+      </div>
     </Hoja>
   )
 }
