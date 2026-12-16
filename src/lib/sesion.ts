@@ -4,6 +4,7 @@ import { nube } from './nube'
 import { barajar, barajarPor } from './formato'
 import { pasaAtajos, pasaTitulo, SIN_ATAJO } from './filtros'
 import { vistaSolo } from './series'
+import { vistosPersonales } from './lista'
 import { guardarItem, nuevoItem, verJuntos } from './acciones'
 import { descubrir, detalle, idDe, recomendaciones, type Resultado } from './tmdb'
 import { idsGenero } from './generos'
@@ -117,7 +118,7 @@ export async function crearSesion(tipo: TipoSesion, atajos: string[], filtrosExt
   const { ajustes, items, activas } = leer(), f = filtrosDe(ajustes, atajos, filtrosExtra)
   const compartidas = items?.filter(i => !i.personalDe) ?? []
   const random = atajos.includes(RANDOM)
-  const sorpresas = await buscarSorpresas(random ? CARTAS_RANDOM : ajustes.sorpresas, tipo, f, compartidas).catch(e => { if (random) throw e; return [] })
+  const sorpresas = await buscarSorpresas(random ? CARTAS_RANDOM : ajustes.sorpresas, tipo, f, compartidas, vistosPersonales(items ?? [])).catch(e => { if (random) throw e; return [] })
   const propias = random ? [] : barajar(candidatas(compartidas, tipo, f)).slice(0, MAX_CARTAS - sorpresas.length)
   const mazo = barajar([...propias.map(i => i.id), ...sorpresas.map(idDe)])
   if (!mazo.length) return null
@@ -171,7 +172,7 @@ export function elegir(s: Sesion, carta: string, matches: string[]) {
 export async function otraRonda(s: Sesion): Promise<boolean> {
   if (s.atajos.includes(RANDOM)) return false
   const { ajustes, items } = leer(), jugadas = [...s.jugadas, ...s.mazo]
-  const nuevas = await buscarSorpresas(10, s.tipo, filtrosDe(ajustes, s.atajos, s.filtrosExtra), items?.filter(i => !i.personalDe) ?? [], jugadas)
+  const nuevas = await buscarSorpresas(10, s.tipo, filtrosDe(ajustes, s.atajos, s.filtrosExtra), items?.filter(i => !i.personalDe) ?? [], [...jugadas, ...vistosPersonales(items ?? [])])
   if (!nuevas.length) return false
   await nube.actualizar(`sesiones/${s.id}`, {
     mazo: nuevas.map(idDe), sorpresas: { ...s.sorpresas, ...indice(nuevas) }, ordenPorUsuario: ordenes(nuevas.length), jugadas, ronda: s.ronda + 1, elecciones: {},

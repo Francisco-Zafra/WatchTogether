@@ -91,7 +91,7 @@ function conectarResto(c: Cuenta) {
   const actualizarItems = () => {
     if (!compartidos || !personales) return
     const todos = estado.usuarios.map(u => u.uid)
-    fijar({ items: cartelera(compartidos, personales).map(i => alDiaDe(i, c.uid, i.personalDe ? [c.uid] : todos)) })
+    fijar({ items: cartelera(compartidos.map(i => alDiaDe(i, c.uid, todos)), personales.map(i => alDiaDe(i, c.uid, [c.uid]))) })
     void refrescarSeries()
   }
   cortar.push(

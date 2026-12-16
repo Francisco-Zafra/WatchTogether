@@ -1,5 +1,5 @@
 /*
- * Nube de mentira para desarrollar sin Firebase: localStorage compartido entre pestañas.
+ * Nube local para desarrollar sin Firebase: IndexedDB y avisos entre pestañas.
  * `npm run dev:local`: igual, pero con TMDB de verdad (token en .env.tmdb.local) y la lista vacía.
  * ?como=elena entra como Elena en esa pestaña · ?login deja fuera · ?vacio sin títulos · ?reiniciar vuelve a empezar.
  */
@@ -31,7 +31,6 @@ if (!REAL) window.fetch = async (e, o) => {
 type BD = Record<string, Datos>
 function inicial(): BD {
   const bd: BD = {
-    'config/tmdb': { token: TOKEN },
     'usuarios/fran': { nombre: 'Fran', fotoUrl: null, color: 'dorado' }, 'usuarios/elena': { nombre: 'Elena', fotoUrl: null, color: 'rojo' },
   }
   if (REAL || q.has('vacio')) return bd
@@ -57,20 +56,59 @@ function inicial(): BD {
   return bd
 }
 
-if (q.has('reiniciar') || q.has('vacio') || !localStorage.getItem(CLAVE)) localStorage.setItem(CLAVE, JSON.stringify(inicial()))
-// El token sale siempre del archivo, por si lo cambias.
-const bd = (): BD => ({ ...JSON.parse(localStorage.getItem(CLAVE)!), 'config/tmdb': { token: TOKEN } })
+const ALMACEN = 'datos', CARTELERA = 'cartelera'
+const base = new Promise<IDBDatabase>((resolve, reject) => {
+  const p = indexedDB.open(CLAVE, 1)
+  p.onupgradeneeded = () => p.result.createObjectStore(ALMACEN)
+  p.onsuccess = () => resolve(p.result)
+  p.onerror = () => reject(p.error)
+})
+const canal = new BroadcastChannel(CLAVE)
 const oyentes = new Set<() => void>()
-const avisar = () => setTimeout(() => oyentes.forEach(f => f()))
-addEventListener('storage', e => { if (e.key === CLAVE) avisar() })
-function escribir<T>(f: (b: BD) => T): Promise<T> {
-  const cambio = () => { const b = bd(), res = f(b); localStorage.setItem(CLAVE, JSON.stringify(b)); avisar(); return res }
-  return navigator.locks ? navigator.locks.request(CLAVE, cambio) : Promise.resolve().then(cambio)
+const avisar = () => oyentes.forEach(f => f())
+canal.onmessage = avisar
+
+/** La lectura y la escritura comparten una transacción para evitar que una pestaña pise a otra. */
+async function transaccion<T>(modo: IDBTransactionMode, f: (datos: BD | undefined, almacen: IDBObjectStore) => T): Promise<T> {
+  const db = await base
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ALMACEN, modo), almacen = tx.objectStore(ALMACEN), p = almacen.get(CARTELERA)
+    let res: T
+    tx.oncomplete = () => resolve(res)
+    tx.onabort = () => reject(tx.error ?? new Error('Transacción cancelada'))
+    p.onsuccess = () => {
+      try { res = f(p.result, almacen) } catch (e) { reject(e); tx.abort() }
+    }
+  })
 }
-function escuchar<T>(leer: () => T, cb: (x: T) => void) {
+const listo = transaccion('readwrite', (datos, almacen) => {
+  const reiniciar = q.has('reiniciar') || q.has('vacio')
+  if (datos && !reiniciar) return false
+  const anterior = localStorage.getItem(CLAVE), nuevos: BD = !reiniciar && anterior ? JSON.parse(anterior) : inicial()
+  delete nuevos['config/tmdb']
+  almacen.put(nuevos, CARTELERA)
+  return true
+}).then(cambio => { localStorage.removeItem(CLAVE); if (cambio) canal.postMessage(null) })
+
+async function escribir<T>(f: (b: BD) => T): Promise<T> {
+  await listo
+  const res = await transaccion('readwrite', (datos, almacen) => {
+    const b = datos!, resultado = f(b)
+    almacen.put(b, CARTELERA)
+    return resultado
+  })
+  avisar(); canal.postMessage(null)
+  return res
+}
+function escuchar<T>(leer: (b: BD) => T, cb: (x: T) => void, error?: (codigo: string) => void) {
   let antes: string | undefined
-  const f = () => { const x = leer(), s = JSON.stringify(x); if (s !== antes) { antes = s; cb(x) } }
-  oyentes.add(f); setTimeout(f, 30)
+  const f = () => {
+    void listo.then(() => transaccion('readonly', datos => leer(datos!))).then(x => {
+      const s = JSON.stringify(x)
+      if (oyentes.has(f) && s !== antes) { antes = s; cb(x) }
+    }).catch(e => { console.error(e); if (oyentes.has(f)) error?.('unavailable') })
+  }
+  oyentes.add(f); f()
   return () => { oyentes.delete(f) }
 }
 const fundir = (a: Datos, b: Datos): Datos => { const r = { ...a }; for (const [k, v] of Object.entries(b)) r[k] = v && typeof v === 'object' && !Array.isArray(v) && r[k] && typeof r[k] === 'object' ? fundir(r[k] as Datos, v as Datos) : v; return r }
@@ -80,11 +118,11 @@ export const nubeDemo: Nube = {
   alCambiarCuenta: cb => { alCambiar = cb; setTimeout(() => cb(q.has('login') ? null : CUENTAS[como]), 200) },
   entrar: async () => alCambiar(CUENTAS[como]),
   salir: async () => alCambiar(null),
-  doc: (ruta, cb) => escuchar(() => bd()[ruta] ?? null, d => cb(d, false)),
+  doc: (ruta, cb, error) => escuchar(b => ruta === 'config/tmdb' ? { token: TOKEN } : b[ruta] ?? null, d => cb(d, false), error),
   col: (ruta, cb, error, donde) => {
     if (como === 'otro') { setTimeout(() => error?.('permission-denied')); return () => {} }
-    return escuchar(() => Object.entries(bd()).filter(([k, d]) => k.startsWith(ruta + '/') && !k.slice(ruta.length + 1).includes('/') && (!donde || donde[1].includes(String(d[donde[0]]))))
-      .map(([k, d]): Fila => ({ ...d, id: k.slice(ruta.length + 1) })), f => cb(f, false))
+    return escuchar(b => Object.entries(b).filter(([k, d]) => k.startsWith(ruta + '/') && !k.slice(ruta.length + 1).includes('/') && (!donde || donde[1].includes(String(d[donde[0]]))))
+      .map(([k, d]): Fila => ({ ...d, id: k.slice(ruta.length + 1) })), f => cb(f, false), error)
   },
   poner: (ruta, d) => escribir(b => { b[ruta] = { ...d } }),
   editar: (ruta, cambio, rutaEnConflicto) => escribir(b => {
@@ -99,6 +137,12 @@ export const nubeDemo: Nube = {
     const movidos = combinar(b[origen], b[destino] ?? null)
     if (!movidos) return false
     b[destino] = movidos; delete b[origen]
+    return true
+  }),
+  dejar: (origen, destino, combinar) => escribir(b => {
+    if (!b[origen]) return false
+    if (b[destino]) throw new Error('permission-denied')
+    b[destino] = combinar(b[origen]); delete b[origen]
     return true
   }),
   mezclar: (ruta, d) => escribir(b => { b[ruta] = fundir(b[ruta] ?? {}, d as Datos) }),

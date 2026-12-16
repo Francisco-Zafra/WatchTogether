@@ -3,14 +3,15 @@ import type { Estado, Item, Tipo } from '../lib/tipos'
 import { nombreDe, useApp, useUsuarios } from '../lib/almacen'
 import { cerrarAviso } from '../lib/acciones'
 import { abrir, irPestaña, useCapa, usePestaña } from '../lib/nav'
-import { chipsDe, ESTADOS_HOJA, DURACIONES, NOTAS, ORDENES, ordenar, pasaFiltros, SIN_FILTROS, TEMPS, type Filtros, type Orden } from '../lib/filtros'
+import { chipsDe, ESTADOS_POR_PESTAÑA, DURACIONES, NOTAS, ORDENES, ordenar, pasaFiltros, SIN_FILTROS, TEMPS, type Filtros, type Orden } from '../lib/filtros'
 import { avisosDe, dejadaEn, emitidas, NOMBRE_ESTADO, personasQueVieron, proximo, temporadaNueva, vistasEmitidas, type Aviso } from '../lib/series'
 import { año, durChip, duracion, plano, unir } from '../lib/formato'
-import { Avatar, Chip, Fallo, Grupo, Hoja, HojaOpciones, Nota, Poster } from '../ui/base'
+import { Avatar, Chip, Fallo, Grupo, Hoja, HojaOpciones, navegarPestañas, Nota, Poster } from '../ui/base'
 import { Calendario, Cartas, Claqueta, Engranaje, Equis, Estrella, Filtro, Lupa, Mas, Ojo, Ordenar, Tele } from '../ui/iconos'
 import { css } from '../ui/css'
 
 const PESTAÑAS: [Estado, string][] = [['pendiente', 'Pendientes'], ['viendo', 'Viendo'], ['vista', 'Vistas']]
+const PESTAÑAS_PELI = PESTAÑAS.filter(([estado]) => estado !== 'viendo')
 
 export function Principal() {
   const tipo = usePestaña()
@@ -26,9 +27,17 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
   const items = useApp(e => e.items), sinRed = useApp(e => e.sinRed)
   const [pestaña, setPestaña] = useState<Estado>('pendiente')
   const [filtrosGuardados, setFiltrosGuardados] = useState(SIN_FILTROS)
-  const filtros = useMemo(() => pestaña === 'vista' ? filtrosGuardados : { ...filtrosGuardados, vistaSoloPor: null }, [pestaña, filtrosGuardados])
-  const cambiarFiltros = (nuevos: Filtros) => setFiltrosGuardados(previos =>
-    pestaña === 'vista' ? nuevos : { ...nuevos, vistaSoloPor: previos.vistaSoloPor })
+  const pestañas = tipo === 'movie' ? PESTAÑAS_PELI : PESTAÑAS, estados = ESTADOS_POR_PESTAÑA[pestaña]
+  const filtros = useMemo(() => ({
+    ...filtrosGuardados,
+    vistaSoloPor: pestaña === 'vista' ? filtrosGuardados.vistaSoloPor : null,
+    estados: filtrosGuardados.estados.filter(e => estados.some(([v]) => v === e)),
+  }), [pestaña, filtrosGuardados, estados])
+  const cambiarFiltros = (nuevos: Filtros) => setFiltrosGuardados(previos => ({
+    ...nuevos,
+    vistaSoloPor: pestaña === 'vista' ? nuevos.vistaSoloPor : previos.vistaSoloPor,
+    estados: [...previos.estados.filter(e => !estados.some(([v]) => v === e)), ...nuevos.estados],
+  }))
   const [orden, setOrden] = useState<Orden>(() => (localStorage.getItem(`orden_${tipo}`) as Orden | null) ?? 'Recientes')
   const [hoja, setHoja] = useState<'filtros' | 'orden' | null>(null)
   const todos = useMemo(() => items?.filter(i => i.tipo === tipo) ?? null, [items, tipo])
@@ -36,7 +45,7 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
   const [texto, setTexto] = useState<string | null>(null), q = plano(texto?.trim() ?? '')
   const mios = useMemo(() => todos && q ? todos.filter(i => plano(i.titulo).includes(q) || plano(i.tituloOriginal).includes(q)) : todos, [todos, q])
   // Si lo que buscas está en otra pestaña, te lleva.
-  useEffect(() => { if (q && mios?.length && !mios.some(i => i.estado === pestaña)) setPestaña(PESTAÑAS.find(([e]) => mios.some(i => i.estado === e))![0]) }, [q])
+  useEffect(() => { if (q && mios?.length && !mios.some(i => i.estado === pestaña)) setPestaña(pestañas.find(([e]) => mios.some(i => i.estado === e))![0]) }, [q])
   const enPestaña = useMemo(() => mios?.filter(i => i.estado === pestaña) ?? null, [mios, pestaña])
   const lista = useMemo(() => enPestaña && ordenar(q ? enPestaña : enPestaña.filter(i => pasaFiltros(i, filtros)), orden), [enPestaña, filtros, orden, q])
   const chips = chipsDe(filtros, nombreDe)
@@ -57,9 +66,9 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
               <button className="ib" aria-label="Ajustes" onClick={() => abrir({ p: 'ajustes' })}><Engranaje /></button>
             </div>
           </div>
-          <div role="tablist" aria-label="Estado" style={css('display:flex;gap:26px;margin-top:8px')}>
-            {PESTAÑAS.map(([e, n]) => (
-              <button key={e} className={`tab tap${e === pestaña ? ' on' : ''}`} role="tab" aria-selected={e === pestaña} onClick={() => setPestaña(e)}>
+          <div role="tablist" aria-label="Estado" onKeyDown={navegarPestañas} style={css('display:flex;gap:26px;margin-top:8px')}>
+            {pestañas.map(([e, n]) => (
+              <button key={e} className={`tab tap${e === pestaña ? ' on' : ''}`} role="tab" aria-selected={e === pestaña} tabIndex={e === pestaña ? 0 : -1} onClick={() => setPestaña(e)}>
                 {n}<small>{mios?.filter(i => i.estado === e).length ?? ''}</small>
               </button>
             ))}
@@ -205,7 +214,7 @@ function HojaFiltros({ tipo, pestaña, base, filtros: f, cambiar, cerrar }: { ti
             <Chip simple on={f.durMax === null} onClick={() => cambiar({ ...f, durMax: null })}>Da igual</Chip>
           </Grupo>
         ) : <>
-          <Grupo titulo="Estado">{ESTADOS_HOJA.map(([v, n]) => <Chip key={v} on={f.estados.includes(v)} onClick={() => cambiar({ ...f, estados: alternar(f.estados, v) })}>{n}</Chip>)}</Grupo>
+          {ESTADOS_POR_PESTAÑA[pestaña].length > 0 && <Grupo titulo="Estado">{ESTADOS_POR_PESTAÑA[pestaña].map(([v, n]) => <Chip key={v} on={f.estados.includes(v)} onClick={() => cambiar({ ...f, estados: alternar(f.estados, v) })}>{n}</Chip>)}</Grupo>}
           <Grupo titulo="Temporadas">{TEMPS.map(([v, n]) => <Chip key={v} on={f.temps.includes(v)} onClick={() => cambiar({ ...f, temps: alternar(f.temps, v) })}>{n}</Chip>)}</Grupo>
         </>}
         <Grupo titulo="Nota">

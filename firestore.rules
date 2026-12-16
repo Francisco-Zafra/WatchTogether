@@ -12,7 +12,9 @@ service cloud.firestore {
       allow write: if esDeCasa() && request.auth.uid == uid;
       match /items/{id} {
         allow read, update, delete: if esDeCasa() && request.auth.uid == uid;
-        allow create: if esDeCasa() && request.auth.uid == uid && !existsAfter(/databases/$(db)/documents/items/$(id));
+        // En la lista del otro solo se puede dejar un título que estaba en la compartida, sacándolo de ella a la vez.
+        allow create: if esDeCasa() && !existsAfter(/databases/$(db)/documents/items/$(id)) &&
+          (request.auth.uid == uid || (exists(/databases/$(db)/documents/items/$(id)) && exists(/databases/$(db)/documents/usuarios/$(uid))));
       }
     }
     match /ajustes/{doc}  { allow read, write: if esDeCasa(); }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp, useUsuarios } from '../lib/almacen'
 import { guardarVista } from '../lib/acciones'
 import { quienValora } from '../lib/series'
-import { Avatar, useDeslizarCerrar } from '../ui/base'
+import { Avatar, useDeslizarCerrar, useDialogo } from '../ui/base'
 import { Calendario, Derecha, Estrella } from '../ui/iconos'
 import { css } from '../ui/css'
 import { Fondo, textoVista } from './Ficha'
@@ -18,13 +18,14 @@ export function Valorar({ id, alCerrar }: { id: string; alCerrar: () => void }) 
   const [val, setVal] = useState<Record<string, number>>(i?.valoraciones ?? {}), [fecha, setFecha] = useState(i?.vistaEn ?? Date.now())
   const caja = useRef<HTMLDivElement>(null), campo = useRef<HTMLInputElement>(null)
   useDeslizarCerrar(caja, alCerrar)
+  useDialogo(caja, alCerrar)
   useEffect(() => { if (cargada && !i) alCerrar() }, [cargada, !i, alCerrar])
   if (!i) return <div ref={caja} />
   return (
     <div className="scr capa funde">
       <Fondo t={i} alto={520} />
       <div onClick={alCerrar} style={css('position:absolute;inset:0;background:rgba(5,3,3,.5)')} />
-      <div ref={caja} className="sheet sube" role="dialog" aria-label="Valorar" style={css('min-height:544px;padding:0 24px calc(var(--sab) + 34px);display:flex;flex-direction:column')}>
+      <div ref={caja} className="sheet sube" role="dialog" aria-modal="true" aria-label="Valorar" tabIndex={-1} style={css('min-height:544px;padding:0 24px calc(var(--sab) + 34px);display:flex;flex-direction:column')}>
         <div style={css('position:absolute;left:50%;top:-300px;width:390px;margin-left:-195px;height:0;pointer-events:none')}>
           <div style={css('position:absolute;left:32px;top:190px;width:200px;height:112px;transform:rotate(-11deg);z-index:4;filter:drop-shadow(0 16px 24px rgba(0,0,0,.6));animation:rompeIzq .9s cubic-bezier(.3,1.4,.5,1)')}>
             <div style={css(PAPEL + 'clip-path:polygon(0 0,92% 0%,100% 10%,92% 20%,100% 30%,92% 40%,100% 50%,92% 60%,100% 70%,92% 80%,100% 90%,92% 100%,0 100%);border-radius:8px 0 0 8px;padding:16px 22px 14px 18px;display:flex;flex-direction:column;justify-content:space-between')}>

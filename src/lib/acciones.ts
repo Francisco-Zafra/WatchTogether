@@ -3,7 +3,7 @@ import { nube } from './nube'
 import { intentar, leer, yo } from './almacen'
 import { idDe } from './tmdb'
 import { combinarHistorial, idPersonal, listaPersonal, rutaItem } from './lista'
-import { alDiaDe, cambioEstadoSerie, cambioTemporada, cambioVerJuntos, cambioVista, cambioVistaPor, quienValora } from './series'
+import { alDiaDe, cambioEstadoSerie, cambioParaUno, cambioTemporada, cambioVerJuntos, cambioVista, cambioVistaPor, quienValora } from './series'
 
 const todos = (i: Item) => i.personalDe ? [i.personalDe] : leer().usuarios.map(u => u.uid)
 const cambiar = (i: Item, p: object) => intentar(nube.actualizar(rutaItem(i), p as Record<string, unknown>))
@@ -42,13 +42,22 @@ export function moverDeLista(i: Item) {
   })
 }
 
+/** "Para ti": sale de la compartida y queda en la lista personal del otro. */
+export function dejarselaA(i: Item, uid: string) {
+  const cuenta = leer().usuarios.map(u => u.uid), id = idDe(i)
+  return nube.dejar(rutaItem(i), `${listaPersonal(uid)}/${id}`, datos => {
+    const actual = alDiaDe({ ...datos, id } as Item, uid, cuenta)
+    return { ...datosItem(actual), añadidaPor: uid, añadidaEn: Date.now(), ...cambioParaUno(actual, uid) }
+  })
+}
+
 export function escribirNota(i: Item, texto: string) {
   cambiar(i, { [`notas.${yo()}`]: texto.trim() ? { texto: texto.trim(), fecha: Date.now() } : undefined })
 }
 
-export function estadoPeli(i: Item, estado: 'pendiente' | 'viendo') {
+export function dejarPeliPendiente(i: Item) {
   const vistaPor = i.personalDe ? Object.fromEntries(Object.entries(i.vistaPor).filter(([uid]) => uid !== i.personalDe)) : {}
-  cambiar(i, { estado, vistaEn: null, ...(i.estado === 'vista' ? { vistaPor } : {}) })
+  cambiar(i, { estado: 'pendiente', vistaEn: null, ...(i.estado === 'vista' ? { vistaPor } : {}) })
 }
 export const estadoSerie = (i: Item, e: EstadoSerie) => cambiar(i, cambioEstadoSerie(i, e, todos(i)))
 
@@ -60,17 +69,16 @@ export function marcarTemporada(i: Item, n: number, vista: boolean, quien: strin
 }
 export const guardarVista = (i: Item, valoraciones: Record<string, number>, vistaEn: number) => cambiar(i, cambioVista(i, valoraciones, vistaEn, quienValora(i, todos(i))))
 
-/** En solitario, una sugerencia vista se guarda en el historial personal. */
-export function marcarVista(t: Titulo | Item, nota: number | null, temporadas: number[], { quien = yo(), destino = 'compartida' }: { quien?: string; destino?: Destino } = {}) {
-  const existente = 'id' in t, ficha = existente ? t : nuevoItem(t, 'sugerencia', '', destino)
+/** "Ya la he visto": una sugerencia va a la lista compartida a nombre de quien la vio; una ficha se queda en la suya. */
+export function marcarVista(t: Titulo | Item, nota: number | null, temporadas: number[], quien = yo()) {
+  const existente = 'id' in t, ficha = existente ? t : nuevoItem(t, 'sugerencia')
   const uid = yo(), usuarios = todos(ficha)
-  const compartida = !existente && ficha.personalDe ? `items/${idDe(t)}` : undefined
   return nube.editar(rutaItem(ficha), actual => {
     if (existente && !actual) return null
     if (!actual) return datosItem({ ...ficha, ...cambioVistaPor(ficha, quien, nota, temporadas, usuarios, true) })
     const i = alDiaDe({ ...actual, id: ficha.id, personalDe: ficha.personalDe } as Item, uid, usuarios)
     return cambioVistaPor(i, quien, nota, temporadas, usuarios, false)
-  }, compartida)
+  })
 }
 export const verJuntos = (i: Item, añadidaPor?: string) => cambiar(i, cambioVerJuntos(i, añadidaPor))
 export const cerrarAviso = (id: string) => intentar(nube.poner(`avisos/${yo()}/cerrados/${id}`, { cerradoEn: Date.now() }))

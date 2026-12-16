@@ -33,7 +33,8 @@ export function alDiaDe(d: Item, yo: string, todos: string[]): Item {
   const para = <T,>(v: T) => Object.fromEntries(todos.map(u => [u, v]))
   const temporadasPor = d.temporadasPor ?? (d.temporadasVistas?.length ? para(d.temporadasVistas) : {})
   const vistaPor = d.vistaPor ?? (d.estado === 'vista' && d.estadoSerie !== 'abandonada' && d.vistaEn ? para(d.vistaEn) : {})
-  return { ...d, temporadasPor, vistaPor, temporadasVistas: temporadasPor[yo] ?? [] }
+  const estado = d.tipo === 'movie' && d.estado === 'viendo' ? 'pendiente' : d.estado
+  return { ...d, estado, temporadasPor, vistaPor, temporadasVistas: temporadasPor[yo] ?? [] }
 }
 
 const acabada = (t: Titulo) => t.estadoTmdb === 'Ended' || t.estadoTmdb === 'Canceled'
@@ -100,6 +101,16 @@ export const cambioVerJuntos = (i: Item, añadidaPor?: string): Partial<Item> =>
   ...(i.tipo === 'tv' ? { estadoSerie: 'pendiente' as const } : {}),
   ...(añadidaPor ? { añadidaPor, añadidaEn: Date.now() } : {}),
 })
+
+/** Al dejar un título a uno solo, su estado sale de lo que haya visto esa persona. */
+export function cambioParaUno(i: Item, uid: string): Partial<Item> {
+  if (i.estado === 'pendiente') return {}
+  const vistaEn = i.vistaPor[uid] ?? null
+  if (i.tipo === 'movie') return { estado: vistaEn ? 'vista' : 'pendiente', vistaEn }
+  if (i.estadoSerie === 'terminada' && vistaEn) return { vistaEn }
+  const { estadoSerie } = estadoPorTemporadas({ ...i, personalDe: uid, estadoSerie: 'pendiente' }, i.temporadasPor)
+  return { estadoSerie, estado: pestañaDe(estadoSerie), vistaEn: null }
+}
 
 export function cambioEstadoSerie(i: Item, e: EstadoSerie, todos: string[]): Partial<Item> {
   const completa = e === 'al_dia' || e === 'terminada'

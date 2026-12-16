@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { EstadoSerie, Item, Proveedor, Titulo } from '../lib/tipos'
-import { avisar, intentar, nombreDe, refrescar, useApp, useUsuarios, yo } from '../lib/almacen'
-import { añadir, borrar, escribirNota, estadoPeli, estadoSerie, marcarTemporada, marcarVista, moverDeLista, verJuntos } from '../lib/acciones'
+import { avisar, intentar, nombreDe, refrescar, useApp, useOtro, useUsuarios, yo } from '../lib/almacen'
+import { añadir, borrar, dejarPeliPendiente, dejarselaA, escribirNota, estadoSerie, marcarTemporada, marcarVista, moverDeLista, verJuntos } from '../lib/acciones'
 import { abrir } from '../lib/nav'
 import { imagen } from '../lib/tmdb'
 import { aFecha, año, DIA, diaCorto, diasHasta, diaSemana, duracion, inicial, iniciales, nota as fNota, unir, tamTitulo } from '../lib/formato'
@@ -34,7 +34,7 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
   const cargada = useApp(e => e.items !== null)
   const t: Titulo | undefined = item ?? suelto
   const caja = useRef<HTMLDivElement>(null)
-  const [globo, setGlobo] = useState<'donde' | 'notas' | 'opciones' | null>(null), [hoja, setHoja] = useState<'estado' | 'borrar' | 'privatizar' | null>(null)
+  const [globo, setGlobo] = useState<'donde' | 'notas' | 'opciones' | null>(null), [hoja, setHoja] = useState<'estado' | 'borrar' | 'privatizar' | 'paraTi' | null>(null), otro = useOtro()
   const [moviendo, setMoviendo] = useState(false)
   useDeslizarCerrar(caja, alCerrar)
   useEffect(() => { if (item) void refrescar(item, 7 * DIA) }, [id, !!item])
@@ -46,7 +46,7 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
   const solo = item ? vistaSolo(item) : null
   const temps = emitidas(t).length || t.temporadas.length
   const notas = item?.personalDe ? Number(!!item.notas[item.personalDe]) : Object.keys(item?.notas ?? {}).length
-  const elegir = (accion: 'estado' | 'borrar' | 'privatizar') => { setGlobo(null); setHoja(accion) }
+  const elegir = (accion: 'estado' | 'borrar' | 'privatizar' | 'paraTi') => { setGlobo(null); setHoja(accion) }
   const mover = async () => {
     if (!item || moviendo) return
     setGlobo(null); setMoviendo(true)
@@ -54,6 +54,12 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
       const movido = await moverDeLista(item)
       avisar(movido ? item.personalDe ? 'Movida a Para los dos' : 'Movida a Para mí' : 'La lista ha cambiado. Vuelve a abrir la ficha')
     } catch { avisar('No se ha podido mover') } finally { setMoviendo(false) }
+  }
+  const paraTi = async () => {
+    if (!item || !otro || moviendo) return
+    setMoviendo(true)
+    try { avisar(await dejarselaA(item, otro.uid) ? `Ahora está en la lista de ${otro.nombre}` : 'La lista ha cambiado. Vuelve a abrir la ficha') }
+    catch { avisar(`No se ha podido. Puede que ${otro.nombre} ya la tenga en su lista`) } finally { setMoviendo(false) }
   }
 
   return (
@@ -95,12 +101,13 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
         <div className="grab" style={css('position:absolute;left:50%;margin-left:-20px;top:10px;margin-top:0;background:rgba(255,255,255,.55)')} />
         <div style={css('display:flex;justify-content:space-between;margin-top:5px')}>
           <button className="ib" aria-label="Cerrar ficha" onClick={alCerrar} style={css(REDONDO)}><Abajo t={22} /></button>
-          {item && <div style={css('position:relative;pointer-events:auto')} onKeyDown={e => { if (e.key === 'Escape') setGlobo(null) }}>
+          {item && <div style={css('position:relative;pointer-events:auto')}>
             <button type="button" className="ib" aria-label="Opciones de la ficha" aria-haspopup="dialog" aria-expanded={globo === 'opciones'} disabled={moviendo}
               onClick={() => setGlobo(globo === 'opciones' ? null : 'opciones')} style={css(REDONDO)}><Puntos /></button>
             {globo === 'opciones' && <Bocadillo cerrar={() => setGlobo(null)} etiqueta="Opciones de la ficha" caja="right:0;top:56px;width:236px;padding:4px 12px" pico="right:14px">
               <button type="button" className="row" onClick={() => elegir('estado')} style={css('min-height:48px;justify-content:flex-start;gap:12px')}><Lapiz t={18} />Cambiar estado</button>
               <button type="button" className="row" onClick={() => item.personalDe ? void mover() : elegir('privatizar')} style={css('min-height:48px;justify-content:flex-start;gap:12px')}><Mazo t={18} />{item.personalDe ? 'Mover a Para los dos' : 'Mover a Para mí'}</button>
+              {!item.personalDe && otro && <button type="button" className="row" onClick={() => elegir('paraTi')} style={css('min-height:48px;justify-content:flex-start;gap:12px')}><Entrada t={18} />Dejársela a {otro.nombre}</button>}
               <button type="button" className="row" onClick={() => elegir('borrar')} style={css('min-height:48px;justify-content:flex-start;gap:12px;color:#ff8c8c')}><Papelera t={18} />Eliminar</button>
             </Bocadillo>}
           </div>}
@@ -109,13 +116,17 @@ export function Ficha({ id, suelto, alCerrar }: { id: string; suelto?: Titulo; a
       <Pie t={t} item={item} estado={estado} elegirEstado={() => setHoja('estado')} />
       {hoja === 'privatizar' && <HojaOpciones titulo="¿Quitar de la lista compartida?" cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Mover a Para mí' }, { v: 'no', texto: 'Cancelar' }]}
         elegir={v => { if (v === 'si') void mover() }} />}
-      {hoja === 'borrar' && <HojaOpciones titulo={`¿Eliminar ${t.titulo}?`} cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Eliminar', rojo: true }, { v: 'no', texto: 'Cancelar' }]}
+      {hoja === 'paraTi' && otro && <HojaOpciones titulo={`¿Dejársela a ${otro.nombre}?`} detalle={`«${t.titulo}» saldrá de la lista compartida y solo la verá ${otro.nombre}.`} cerrar={() => setHoja(null)}
+        opciones={[{ v: 'si', texto: `Dejársela a ${otro.nombre}` }, { v: 'no', texto: 'Cancelar' }]} elegir={v => { if (v === 'si') void paraTi() }} />}
+      {hoja === 'borrar' && item && <HojaOpciones titulo={item.personalDe ? '¿Eliminar de tu lista personal?' : '¿Eliminar de la lista compartida?'}
+        detalle={item.personalDe ? `Se eliminará «${t.titulo}» de Para mí.` : `«${t.titulo}» desaparecerá para ambos. Las copias personales previas volverán a verse en su lista.`}
+        cerrar={() => setHoja(null)} opciones={[{ v: 'si', texto: 'Eliminar', rojo: true }, { v: 'no', texto: 'Cancelar' }]}
         elegir={v => { if (v === 'si' && item) { alCerrar(); borrar(item) } }} />}
       {hoja === 'estado' && item && (serie
         ? <HojaOpciones titulo="Estado" valor={item.estadoSerie!} cerrar={() => setHoja(null)} opciones={(Object.keys(NOMBRE_ESTADO) as EstadoSerie[]).map(v => ({ v, texto: NOMBRE_ESTADO[v] }))}
             elegir={v => { if (v === item.estadoSerie) return; if (v === 'terminada') abrir({ p: 'valorar', id }); else estadoSerie(item, v) }} />
-        : <HojaOpciones titulo="Estado" valor={item.estado} cerrar={() => setHoja(null)} opciones={(['pendiente', 'viendo', 'vista'] as const).map(v => ({ v, texto: ESTADO_PELI[v] }))}
-            elegir={v => { if (v === item.estado) return; if (v === 'vista') abrir({ p: 'valorar', id }); else estadoPeli(item, v) }} />)}
+        : <HojaOpciones titulo="Estado" valor={item.estado} cerrar={() => setHoja(null)} opciones={(['pendiente', 'vista'] as const).map(v => ({ v, texto: ESTADO_PELI[v] }))}
+            elegir={v => { if (v === item.estado) return; if (v === 'vista') abrir({ p: 'valorar', id }); else dejarPeliPendiente(item) }} />)}
     </div>
   )
 }
@@ -216,7 +227,7 @@ function QuienLaHaVisto({ i }: { i: Item }) {
               <Avatar u={u} t={36} f={17} />
               <span style={css('flex:1;display:flex;flex-direction:column;gap:3px;min-width:0')}><span style={css("font:600 16px 'Inter',sans-serif;color:#f4ecdc")}>{u.nombre}</span><span style={css("font:400 13px 'Inter',sans-serif;color:#b5a893")}>{cuando ? `La vio el ${diaCorto(new Date(cuando))}` : 'Sin ver'}</span></span>
               {cuando ? <span role="img" aria-label={v ? `${v} de 5` : 'Sin nota'} style={css('display:flex;gap:2px')}>{[1, 2, 3, 4, 5].map(x => <Estrella key={x} t={16} vacia={x > v} />)}</span>
-                : <button className="btn ghost" onClick={() => tuya ? setMia(true) : intentar(marcarVista(i, v || null, [], { quien: u.uid }))} style={css('height:40px;padding:0 14px;font-size:14px;gap:6px')}><Ojo />También la vio</button>}
+                : <button className="btn ghost" onClick={() => tuya ? setMia(true) : intentar(marcarVista(i, v || null, [], u.uid))} style={css('height:40px;padding:0 14px;font-size:14px;gap:6px')}><Ojo />También la vio</button>}
               {n < usuarios.length - 1 && <span aria-hidden="true" style={css('position:absolute;left:64px;right:0;bottom:0;height:1px;background:rgba(244,236,220,.07)')} />}
             </div>
           )

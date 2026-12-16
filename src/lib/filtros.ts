@@ -1,16 +1,21 @@
-import type { Ajustes, Atajo, FiltrosAtajo, Item, Tipo, TipoSesion, Titulo } from './tipos'
+import type { Ajustes, Atajo, Estado, FiltrosAtajo, Item, Tipo, TipoSesion, Titulo } from './tipos'
 import { avance, personasQueVieron, proximo, temporadaNueva, emitidas } from './series'
 import { durChip, duracion, unir } from './formato'
 
 // ---------- Pantalla principal ----------
-export type EstadoHoja = 'al_dia' | 'a_medias' | 'nueva'
+export type EstadoHoja = 'al_dia' | 'a_medias' | 'nueva' | 'terminada' | 'abandonada'
 export type Temps = '1-2' | '3-5' | 'mas'
 export interface Filtros { generos: string[]; durMax: number | null; notaMin: number | null; por: string | null; vistaSoloPor: string | null; estados: EstadoHoja[]; temps: Temps[] }
 export const SIN_FILTROS: Filtros = { generos: [], durMax: null, notaMin: null, por: null, vistaSoloPor: null, estados: [], temps: [] }
 
 export const DURACIONES = [105, 120, 150]
 export const NOTAS = [6, 7, 7.5, 8]
-export const ESTADOS_HOJA: [EstadoHoja, string][] = [['al_dia', 'Al día'], ['a_medias', 'A medias'], ['nueva', 'Nueva temporada']]
+export const ESTADOS_POR_PESTAÑA: Record<Estado, [EstadoHoja, string][]> = {
+  pendiente: [],
+  viendo: [['al_dia', 'Al día'], ['a_medias', 'A medias'], ['nueva', 'Nueva temporada']],
+  vista: [['terminada', 'Terminada'], ['abandonada', 'Abandonada']],
+}
+const ESTADOS_HOJA = Object.values(ESTADOS_POR_PESTAÑA).flat()
 export const TEMPS: [Temps, string][] = [['1-2', '1-2'], ['3-5', '3-5'], ['mas', 'Más']]
 
 export function pasaFiltros(i: Item, f: Filtros): boolean {
@@ -24,7 +29,7 @@ export function pasaFiltros(i: Item, f: Filtros): boolean {
   if (i.tipo === 'movie') return f.durMax === null || (i.duracion !== null && i.duracion < f.durMax)
   if (f.estados.length) {
     const a = avance(i), n = temporadaNueva(i) !== null
-    if (!f.estados.some(e => e === 'nueva' ? n : e === a)) return false
+    if (!f.estados.some(e => e === 'nueva' ? n : e === a || e === i.estadoSerie)) return false
   }
   const t = emitidas(i).length
   return !f.temps.length || f.temps.some(r => r === '1-2' ? t <= 2 : r === '3-5' ? t >= 3 && t <= 5 : t > 5)

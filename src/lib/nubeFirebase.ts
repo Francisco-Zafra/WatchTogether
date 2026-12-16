@@ -61,6 +61,12 @@ export const nubeFirebase: Nube = {
     tx.set(a, movidos); tx.delete(de)
     return true
   }),
+  dejar: (origen, destino, combinar) => runTransaction(db, async tx => {
+    const de = doc(db, origen), datos = (await tx.get(de)).data()
+    if (!datos) return false
+    tx.set(doc(db, destino), combinar(datos)); tx.delete(de)
+    return true
+  }),
   mezclar: (ruta, d) => setDoc(doc(db, ruta), d, { merge: true }),
   actualizar: (ruta, d) => updateDoc(doc(db, ruta), Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === undefined ? deleteField() : v]))),
   borrar: ruta => deleteDoc(doc(db, ruta)),

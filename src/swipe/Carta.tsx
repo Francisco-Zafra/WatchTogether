@@ -85,7 +85,7 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
       {solo ? (['izq', 'der', 'arriba'] as const).map(l => <div key={l} aria-hidden="true" style={{ ...css(`position:absolute;left:50%;top:380px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(${HALOS[l]}),rgba(0,0,0,0));transition:opacity .3s`), opacity: l === 'der' ? luz : l === 'izq' ? sombra : Math.max(.3, alto) }} />)
       : <div aria-hidden="true" style={{ ...css('position:absolute;left:50%;top:360px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(224,182,90,.32),rgba(224,182,90,.08) 55%,rgba(224,182,90,0));transition:opacity .3s'), opacity: vuela ? .25 : .25 + luz * .75 - sombra * .25 }} />}
       {cabecera ?? <header style={css('position:relative;z-index:6;padding:54px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:10px')}>
-        <button className="ib" aria-label="Salir del swipe" onClick={cerrar}><Equis t={20} /></button>
+        <button className="ib" aria-label="Salir del swipe" onClick={cerrar} style={css('width:var(--toque);height:var(--toque);flex:none')}><Equis t={20} /></button>
         <Tira n={cartas.length} va={pos + 1} />
         <span key={toque} style={css(`display:flex;${toque ? 'animation:toque .7s' : ''}`)}>{usuarios.map((u, n) => <span key={u.uid} style={n ? css('margin-left:-8px;box-shadow:0 0 0 2px #0c0909;border-radius:50%') : undefined}><Avatar u={u} t={30} f={14} /></span>)}</span>
       </header>}
@@ -188,7 +188,7 @@ function Cara({ c: { t, item, sorpresa }, m, solo, girar }: { c: DatosCarta; m: 
         </div>
         <div style={css('display:flex;gap:22px')}>
           {datos.filter(x => x[1]).map(([k, v]) => (
-            <div key={k} style={css('display:flex;flex-direction:column;gap:3px;min-width:0')}>
+            <div key={k} style={css(`flex:${k === 'GÉNERO' ? '0 1 auto' : 'none'};display:flex;flex-direction:column;gap:3px;min-width:0`)}>
               <span style={css("font:700 9px 'Inter',sans-serif;letter-spacing:.16em;color:#8a6d4a")}>{k}</span>
               <span style={css("font:700 15px 'Inter',sans-serif;color:#2a1608;white-space:nowrap;overflow:hidden;text-overflow:ellipsis")}>{v}</span>
             </div>

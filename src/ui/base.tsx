@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { Tipo, Titulo, Usuario } from '../lib/tipos'
 import { imagen } from '../lib/tmdb'
 import { inicial, nota } from '../lib/formato'
@@ -50,6 +50,51 @@ export function Grupo({ titulo, children, peq }: { titulo: string; children: Rea
   )
 }
 
+export function navegarPestañas(e: ReactKeyboardEvent<HTMLElement>) {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+  const pestañas = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+  const n = pestañas.findIndex(p => p === e.target)
+  if (n < 0) return
+  e.preventDefault()
+  const siguiente = e.key === 'Home' ? 0 : e.key === 'End' ? pestañas.length - 1 : (n + (e.key === 'ArrowRight' ? 1 : -1) + pestañas.length) % pestañas.length
+  pestañas[siguiente].focus(); pestañas[siguiente].click()
+}
+
+const FOCOS = 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
+const dialogos: HTMLElement[] = []
+
+export function useDialogo(caja: RefObject<HTMLElement | null>, cerrar: () => void) {
+  const cierre = useRef(cerrar); cierre.current = cerrar
+  useLayoutEffect(() => {
+    const dialogo = caja.current
+    if (!dialogo) return
+    const anterior = document.activeElement as HTMLElement | null
+    const focos = () => [...dialogo.querySelectorAll<HTMLElement>(FOCOS)].filter(e => e.tabIndex >= 0 && e.getClientRects().length > 0)
+    const enfocar = () => (dialogo.querySelector<HTMLElement>('[data-foco-inicial]') ?? focos()[0] ?? dialogo).focus({ preventScroll: true })
+    dialogos.push(dialogo)
+    if (!dialogo.contains(anterior)) enfocar()
+    const teclado = (e: KeyboardEvent) => {
+      if (dialogos.at(-1) !== dialogo) return
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cierre.current(); return }
+      if (e.key !== 'Tab') return
+      const lista = focos(), primero = lista[0], ultimo = lista.at(-1)
+      if (!lista.includes(document.activeElement as HTMLElement) || document.activeElement === (e.shiftKey ? primero : ultimo)) {
+        e.preventDefault(); (e.shiftKey ? ultimo ?? dialogo : primero ?? dialogo).focus()
+      }
+    }
+    document.addEventListener('keydown', teclado, true)
+    return () => {
+      document.removeEventListener('keydown', teclado, true)
+      const n = dialogos.indexOf(dialogo)
+      dialogos.splice(n, 1)
+      queueMicrotask(() => {
+        const abierto = dialogos.at(-1)
+        if (anterior?.isConnected && (!abierto || abierto.contains(anterior)) && document.activeElement === document.body) anterior.focus({ preventScroll: true })
+      })
+    }
+  }, [caja])
+}
+
 /** Deslizar hacia abajo para cerrar. Solo actúa cuando el contenido ya está arriba del todo. */
 export function useDeslizarCerrar(caja: RefObject<HTMLElement | null>, cerrar: () => void) {
   const f = useRef(cerrar); f.current = cerrar
@@ -91,11 +136,11 @@ export function useDeslizarCerrar(caja: RefObject<HTMLElement | null>, cerrar: (
 
 export function Hoja({ cerrar, children, etiqueta, estilo }: { cerrar: () => void; children: ReactNode; etiqueta: string; estilo?: string }) {
   const caja = useRef<HTMLDivElement>(null)
-  useCapa(cerrar); useDeslizarCerrar(caja, cerrar)
+  useCapa(cerrar); useDeslizarCerrar(caja, cerrar); useDialogo(caja, cerrar)
   return (
     <div className="capa" style={css('z-index:40')}>
       <div className="velo" onClick={cerrar} />
-      <div ref={caja} className="sheet hoja" role="dialog" aria-label={etiqueta} style={css(estilo ?? '')}>
+      <div ref={caja} className="sheet hoja" role="dialog" aria-modal="true" aria-label={etiqueta} tabIndex={-1} style={css(estilo ?? '')}>
         <div className="grab" style={css('flex:none')} />
         {children}
       </div>
@@ -104,13 +149,14 @@ export function Hoja({ cerrar, children, etiqueta, estilo }: { cerrar: () => voi
 }
 
 /** Hoja pequeña para elegir una opción. */
-export function HojaOpciones<T extends string | number>({ titulo, opciones, valor, elegir, cerrar }: {
-  titulo: string; opciones: { v: T; texto: string; icono?: ReactNode; rojo?: boolean }[]; valor?: T; elegir: (v: T) => void; cerrar: () => void
+export function HojaOpciones<T extends string | number>({ titulo, detalle, opciones, valor, elegir, cerrar }: {
+  titulo: string; detalle?: string; opciones: { v: T; texto: string; icono?: ReactNode; rojo?: boolean }[]; valor?: T; elegir: (v: T) => void; cerrar: () => void
 }) {
   return (
     <Hoja cerrar={cerrar} etiqueta={titulo}>
       <h1 className="deco" style={css('margin:0;padding:16px 20px 8px;font-size:26px;color:#f4ecdc')}>{titulo}</h1>
       <div className="scroll-hoja" style={css('padding:0 20px calc(var(--sab) + 24px)')}>
+        {detalle && <p style={css('margin:4px 0 8px;color:#ddd2bf;line-height:1.45')}>{detalle}</p>}
         {opciones.map(o => (
           <button key={o.v} className="row" aria-pressed={o.v === valor} onClick={() => { cerrar(); elegir(o.v) }}
             style={css(`min-height:54px;color:${o.rojo ? '#ff8c8c' : o.v === valor ? '#f1cd77' : '#f4ecdc'}`)}>
@@ -124,10 +170,11 @@ export function HojaOpciones<T extends string | number>({ titulo, opciones, valo
 }
 
 export function Bocadillo({ cerrar, etiqueta, caja, pico, children }: { cerrar: () => void; etiqueta: string; caja: string; pico: string; children: ReactNode }) {
-  useCapa(cerrar)
+  const panel = useRef<HTMLDivElement>(null)
+  useCapa(cerrar); useDialogo(panel, cerrar)
   return <>
     <div onClick={cerrar} style={css('position:fixed;inset:0;z-index:9')} />
-    <div className="bocadillo" role="dialog" aria-label={etiqueta} style={css(`position:absolute;top:68px;z-index:10;border-radius:18px;background:#2a201c;box-shadow:0 0 0 1px rgba(224,182,90,.25),0 20px 40px rgba(0,0,0,.7);display:flex;flex-direction:column;${caja}`)}>
+    <div ref={panel} className="bocadillo" role="dialog" aria-modal="true" aria-label={etiqueta} tabIndex={-1} style={css(`position:absolute;top:68px;z-index:10;border-radius:18px;background:#2a201c;box-shadow:0 0 0 1px rgba(224,182,90,.25),0 20px 40px rgba(0,0,0,.7);display:flex;flex-direction:column;${caja}`)}>
       <span aria-hidden="true" style={css(`position:absolute;top:-7px;width:14px;height:14px;background:#2a201c;transform:rotate(45deg);box-shadow:-1px -1px 0 rgba(224,182,90,.25);${pico}`)} />
       {children}
     </div>
@@ -167,7 +214,7 @@ export function Lienzo({ children, recorte = 30, fondo }: { children: ReactNode;
   }, [])
   const sube = Math.min(recorte, Math.max(0, 44 - m.sat))
   const k = Math.min(m.w / 390, m.h / (844 - sube))
-  const lado: CSSProperties = { position: 'absolute', left: (m.w - 390 * k) / 2, top: -sube * k, width: 390, height: m.h / k + sube, transform: `scale(${k})`, transformOrigin: '0 0' }
+  const lado = { position: 'absolute', left: (m.w - 390 * k) / 2, top: -sube * k, width: 390, height: m.h / k + sube, transform: `scale(${k})`, transformOrigin: '0 0', '--toque': `${Math.max(44, 44 / k)}px` } as CSSProperties
   return (
     <div ref={caja} className="scr" style={css('padding-top:var(--sat)')}>
       {fondo}

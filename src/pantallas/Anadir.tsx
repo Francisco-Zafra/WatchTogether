@@ -7,11 +7,14 @@ import { idPersonal } from '../lib/lista'
 import { buscar, detalle, type Resultado } from '../lib/tmdb'
 import { año, duracion, nota as fNota, unir } from '../lib/formato'
 import { emitidas } from '../lib/series'
-import { Chip, Fallo, Hoja, NOMBRE_TIPO, Poster } from '../ui/base'
+import { Chip, Fallo, Hoja, navegarPestañas, NOMBRE_TIPO, Poster } from '../ui/base'
 import { Entrada, Equis, Estrella, Lapiz, Lupa, Mas, Visto } from '../ui/iconos'
 import { css } from '../ui/css'
 
 const detalles = new Map<string, Promise<Titulo>>()
+interface Borrador { texto: string; filtro: Tipo | null; elegido: string | null; nota: string; destino: Destino }
+const SIN_TITULO = { elegido: null, nota: '', destino: 'compartida' } as const
+const SIN_BORRADOR: Borrador = { texto: '', filtro: null, ...SIN_TITULO }
 function pedirDetalle(r: Resultado) {
   let p = detalles.get(r.id)
   if (!p) { p = detalle(r.tipo, r.tmdbId); detalles.set(r.id, p); p.catch(() => detalles.delete(r.id)) }
@@ -19,17 +22,22 @@ function pedirDetalle(r: Resultado) {
 }
 
 export function Anadir() {
-  const [texto, setTexto] = useState(''), [filtro, setFiltro] = useState<Tipo | null>(null)
+  const uid = useApp(e => e.cuenta?.uid), clave = `borrador-anadir-${uid}`
+  const [borrador, setBorrador] = useState<Borrador>(() => {
+    try { return { ...SIN_BORRADOR, ...JSON.parse(sessionStorage.getItem(clave) ?? '{}') } } catch { return SIN_BORRADOR }
+  })
+  const { texto, filtro, elegido, nota, destino } = borrador
   const [res, setRes] = useState<Resultado[] | null>(null), [estado, setEstado] = useState<'quieto' | 'buscando' | 'fallo'>('quieto')
-  const [elegido, setElegido] = useState<string | null>(null)
   const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => { sessionStorage.setItem(clave, JSON.stringify(borrador)) }, [clave, borrador])
+  const cambiarTexto = (nuevo: string) => setBorrador(b => ({ ...b, ...SIN_TITULO, texto: nuevo }))
 
   useEffect(() => {
     const q = texto.trim(), c = new AbortController()
     if (q.length < 2) { setRes(null); setEstado('quieto'); return }
     setEstado('buscando')
     const t = setTimeout(() => {
-      buscar(q, c.signal).then(r => { setRes(r); setEstado('quieto'); setElegido(null) }, e => { if (!c.signal.aborted) { console.error(e); setEstado('fallo') } })
+      buscar(q, c.signal).then(r => { setRes(r); setEstado('quieto') }, e => { if (!c.signal.aborted) { console.error(e); setEstado('fallo') } })
     }, 300)
     return () => { clearTimeout(t); c.abort() }
   }, [texto])
@@ -46,14 +54,14 @@ export function Anadir() {
         </div>
         <label className="field" style={css('height:46px;padding:0 4px 0 14px')}>
           <span className="sr">Buscar en TMDB</span><Lupa />
-          <input ref={campo} autoFocus value={texto} onChange={e => setTexto(e.target.value)} enterKeyHint="search" autoComplete="off" />
-          {texto && <button aria-label="Borrar búsqueda" onClick={() => { setTexto(''); campo.current?.focus() }} style={css('flex:none;width:40px;height:40px;border:0;padding:0;background:none;display:grid;place-items:center;color:#b5a893;cursor:pointer')}>
+          <input ref={campo} data-foco-inicial value={texto} onChange={e => cambiarTexto(e.target.value)} enterKeyHint="search" autoComplete="off" />
+          {texto && <button aria-label="Borrar búsqueda" onClick={() => { cambiarTexto(''); campo.current?.focus() }} style={css('flex:none;width:40px;height:40px;border:0;padding:0;background:none;display:grid;place-items:center;color:#b5a893;cursor:pointer')}>
             <span style={css('width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(244,236,220,.12)')}><Equis t={12} g={2.4} /></span>
           </button>}
         </label>
-        <div role="tablist" style={css('display:flex;gap:22px')}>
+        <div role="tablist" aria-label="Tipo de título" onKeyDown={navegarPestañas} style={css('display:flex;gap:22px')}>
           {([[null, 'Todo'], ['movie', 'Pelis'], ['tv', 'Series']] as const).map(([v, n]) => (
-            <button key={n} className={`tab tap${filtro === v ? ' on' : ''}`} role="tab" aria-selected={filtro === v} onClick={() => setFiltro(v)}>{n}</button>
+            <button key={n} className={`tab tap${filtro === v ? ' on' : ''}`} role="tab" aria-selected={filtro === v} tabIndex={filtro === v ? 0 : -1} onClick={() => setBorrador(b => ({ ...b, filtro: v }))}>{n}</button>
           ))}
         </div>
       </div>
@@ -64,19 +72,23 @@ export function Anadir() {
               <div className="fantasma" style={css('width:56px;height:84px;border-radius:4px')} /><div className="fantasma" style={css('height:16px;flex:1;border-radius:4px')} />
             </div>))
           : lista?.length === 0 ? <Fallo texto="Sin resultados" />
-          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} elegir={() => setElegido(r.id)} acabar={() => setElegido(null)} />)}
+          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} nota={nota} destino={destino}
+            elegir={() => setBorrador(b => b.elegido === r.id ? b : { ...b, ...SIN_TITULO, elegido: r.id })}
+            editar={cambio => setBorrador(b => ({ ...b, ...cambio }))}
+            acabar={() => setBorrador(b => b.elegido === r.id ? { ...b, ...SIN_TITULO } : b)} />)}
       </div>
     </Hoja>
   )
 }
 
 const CIRCULO = 'border-radius:50%;display:grid;place-items:center;'
-function Fila({ r, abierto, elegir, acabar }: { r: Resultado; abierto: boolean; elegir: () => void; acabar: () => void }) {
+function Fila({ r, abierto, nota, destino, elegir, editar, acabar }: {
+  r: Resultado; abierto: boolean; nota: string; destino: Destino; elegir: () => void; editar: (cambio: Partial<Pick<Borrador, 'nota' | 'destino'>>) => void; acabar: () => void
+}) {
   const items = useApp(e => e.items)
   const compartida = items?.some(i => i.id === r.id), personal = items?.some(i => i.id === idPersonal(r.id))
   const ya = compartida || personal
-  const [destino, setDestino] = useState<Destino>('compartida')
-  const [t, setT] = useState<Titulo | null>(null), [nota, setNota] = useState(''), [fallo, setFallo] = useState(false), [ocupado, setOcupado] = useState(false)
+  const [t, setT] = useState<Titulo | null>(null), [fallo, setFallo] = useState(false), [ocupado, setOcupado] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
   // Duración y temporadas solo vienen en el detalle: se pide cuando la fila se ve.
   useEffect(() => {
@@ -91,7 +103,7 @@ function Fila({ r, abierto, elegir, acabar }: { r: Resultado; abierto: boolean; 
     setOcupado(true); setFallo(false)
     try {
       if (!await añadir(await pedirDetalle(r), nota, destino)) avisar('Ya está en cartel')
-      setNota(''); acabar()
+      acabar()
     }
     catch { setFallo(true) } finally { setOcupado(false) }
   }
@@ -115,12 +127,12 @@ function Fila({ r, abierto, elegir, acabar }: { r: Resultado; abierto: boolean; 
       {activo && (
         <form onSubmit={e => { e.preventDefault(); void guardar() }} style={css('padding:2px 0 0;display:flex;flex-direction:column;gap:8px')}>
           <div role="group" aria-label="Lista" style={css('display:flex;gap:8px')}>
-            <Chip simple on={destino === 'compartida'} onClick={() => setDestino('compartida')}>Para los dos</Chip>
-            <Chip simple on={destino === 'personal'} onClick={() => setDestino('personal')}>Para mí</Chip>
+            <Chip simple on={destino === 'compartida'} onClick={() => editar({ destino: 'compartida' })}>Para los dos</Chip>
+            <Chip simple on={destino === 'personal'} onClick={() => editar({ destino: 'personal' })}>Para mí</Chip>
           </div>
           <label className="field" style={css('height:44px;padding:0 5px 0 14px;gap:8px')}>
             <span className="sr">Nota opcional</span><Lapiz t={16} g={1.8} />
-            <input value={nota} maxLength={280} placeholder="Nota opcional" onChange={e => setNota(e.target.value)} style={css('font-size:15px')} />
+            <input value={nota} maxLength={280} placeholder="Nota opcional" onChange={e => editar({ nota: e.target.value })} style={css('font-size:15px')} />
             <button type="submit" disabled={ocupado || !items} className="tap" style={css("flex:none;height:34px;padding:0 14px;border:0;border-radius:17px;background:#a3162b;color:#fff;font:600 14px 'Inter',sans-serif;cursor:pointer")}>Añadir</button>
           </label>
         </form>

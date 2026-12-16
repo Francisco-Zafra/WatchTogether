@@ -54,6 +54,19 @@ describe('Firestore', () => {
     await assertSucceeds(setDoc(doc(fran(), 'items/movie_3'), { titulo: 'x' }))
     await assertFails(setDoc(doc(fran(), 'usuarios/f/items/movie_3'), { titulo: 'x' }))
   })
+  it('al otro solo se le puede dejar un título sacándolo de la compartida, sin pisar el suyo', async () => {
+    const f = fran(), e = db('e', 'CORREO_ELENA')
+    await assertSucceeds(setDoc(doc(e, 'usuarios/e'), { nombre: 'Elena' }))
+    const dejar = (id: string, quitar = true) => { const b = writeBatch(f); b.set(doc(f, `usuarios/e/items/${id}`), { titulo: 'x' }); if (quitar) b.delete(doc(f, `items/${id}`)); return b.commit() }
+    await assertFails(dejar('movie_5'))
+    for (const id of ['movie_5', 'movie_6']) await assertSucceeds(setDoc(doc(f, `items/${id}`), { titulo: 'x' }))
+    await assertFails(dejar('movie_5', false))
+    await assertSucceeds(dejar('movie_5'))
+    await assertSucceeds(getDoc(doc(e, 'usuarios/e/items/movie_5')))
+    await assertFails(getDoc(doc(f, 'usuarios/e/items/movie_5')))
+    await setDoc(doc(f, 'items/movie_5'), { titulo: 'x' })
+    await assertFails(dejar('movie_5'))
+  })
   it('permite mover de la lista compartida a la personal en una sola escritura', async () => {
     const f = fran(), compartida = doc(f, 'items/movie_4'), personal = doc(f, 'usuarios/f/items/movie_4')
     await assertSucceeds(setDoc(compartida, { titulo: 'x' }))

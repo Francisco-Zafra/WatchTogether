@@ -17,7 +17,7 @@ export function Config() {
   const [tipo, setTipo] = useState<TipoSesion>('ambos')
   const [sel, setSel] = useState<string[]>(() => ajustes.atajos.filter(a => a.porDefecto).slice(0, 1).map(a => a.id))
   const [extra, setExtra] = useState<FiltrosAtajo>(SIN_ATAJO), [hoja, setHoja] = useState(false), [ocupado, setOcupado] = useState(false)
-  const pasan = useMemo(() => candidatas(items ?? [], tipo, filtrosDe(ajustes, sel, extra)), [items, tipo, ajustes, sel, extra])
+  const pasan = useMemo(() => candidatas(items?.filter(i => !i.personalDe) ?? [], tipo, filtrosDe(ajustes, sel, extra)), [items, tipo, ajustes, sel, extra])
   const random = sel.includes(RANDOM)
   const cartas = random ? CARTAS_RANDOM : Math.min(pasan.length, MAX_CARTAS - ajustes.sorpresas) + ajustes.sorpresas
   const resumenMazo = random ? `Hasta ${cartas} cartas` : `${cartas} ${cartas === 1 ? 'carta' : 'cartas'}`

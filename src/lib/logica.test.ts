@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './tipos'
-import { alDiaDe, cambioEstadoSerie, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
+import { alDiaDe, cambioEstadoSerie, cambioParaUno, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
 import { AJUSTES, pasaAtajos, pasaFiltros, SIN_ATAJO, SIN_FILTROS } from './filtros'
 import { barajarPor, tamTitulo } from './formato'
 import { aTitulo } from './tmdb'
-import { cartelera, combinarHistorial } from './lista'
+import { cartelera, combinarHistorial, vistosPersonales } from './lista'
 
 const dia = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)
 const serie = (x: Partial<Item> = {}): Item => ({
@@ -14,6 +14,19 @@ const serie = (x: Partial<Item> = {}): Item => ({
   estado: 'viendo', estadoSerie: 'viendo', origen: 'backlog', añadidaPor: 'f', añadidaEn: 0, notas: {}, temporadasPor: { f: [1], e: [1] }, temporadasVistas: [1], vistaPor: {}, vistaEn: null, valoraciones: {}, ...x,
 })
 const peli = (x: Partial<Item> = {}) => serie({ id: 'movie_1', tipo: 'movie', estadoSerie: null, estado: 'pendiente', duracion: 100, duracionEpisodio: null, temporadas: [], temporadasPor: {}, temporadasVistas: [], ...x })
+
+it('las pelis en Viendo pasan a Pendientes y las series conservan su estado', () => {
+  expect(alDiaDe(peli({ estado: 'viendo' }), 'f', ['f', 'e']).estado).toBe('pendiente')
+  expect(alDiaDe(serie(), 'f', ['f', 'e']).estado).toBe('viendo')
+  expect(alDiaDe(peli({ estado: 'vista' }), 'f', ['f', 'e']).estado).toBe('vista')
+})
+
+it('distingue las series terminadas y abandonadas en Vistas', () => {
+  const terminada = serie({ estado: 'vista', estadoSerie: 'terminada' })
+  const abandonada = serie({ estado: 'vista', estadoSerie: 'abandonada' })
+  expect([terminada, abandonada].filter(i => pasaFiltros(i, { ...SIN_FILTROS, estados: ['terminada'] }))).toEqual([terminada])
+  expect([terminada, abandonada].filter(i => pasaFiltros(i, { ...SIN_FILTROS, estados: ['abandonada'] }))).toEqual([abandonada])
+})
 
 it('muestra una sola ficha por título y da prioridad a la compartida', () => {
   const compartida = peli()
@@ -31,6 +44,19 @@ it('conserva notas y progreso al mover a una lista personal con una copia anteri
   expect(combinarHistorial(compartida, personal)).toEqual({
     notas: { f: { texto: 'actual', fecha: 2 }, e: { texto: 'común', fecha: 3 } }, temporadasPor: { f: [1, 2], e: [1] }, vistaPor: { f: 1 }, valoraciones: { f: 4 },
   })
+})
+
+it('la ficha compartida enseña lo que tú apuntaste en la tuya, sin pisar lo que ya haya', () => {
+  const mia = peli({ id: 'mio_movie_1', personalDe: 'f', estado: 'vista', vistaPor: { f: 1 }, valoraciones: { f: 5 } })
+  expect(cartelera([peli()], [mia])[0]).toMatchObject({ estado: 'pendiente', vistaPor: { f: 1 }, valoraciones: { f: 5 } })
+  expect(cartelera([peli({ valoraciones: { f: 2 } })], [mia])[0].valoraciones).toEqual({ f: 2 })
+  expect(vistosPersonales([mia, peli(), peli({ tmdbId: 3, personalDe: 'f' })])).toEqual(['movie_1'])
+})
+it('al dejársela al otro, el estado es el suyo', () => {
+  const deFran = peli({ estado: 'vista', vistaEn: 1, vistaPor: { f: 1 } })
+  expect(cambioParaUno(deFran, 'e')).toEqual({ estado: 'pendiente', vistaEn: null }); expect(cambioParaUno(deFran, 'f').estado).toBe('vista')
+  expect(cambioParaUno(serie({ temporadasPor: { f: [1, 2], e: [1] } }), 'e').estadoSerie).toBe('viendo')
+  expect(cambioParaUno(serie({ temporadasPor: { f: [1, 2] } }), 'e').estado).toBe('pendiente')
 })
 
 describe('series', () => {

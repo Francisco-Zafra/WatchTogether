@@ -11,7 +11,7 @@ React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola
 4. **GitHub**: *Settings → Pages → Source: GitHub Actions*.
 5. Abre la app en Chrome y *Instalar aplicación*. El primero que entra se queda el dorado y el segundo el rojo: **Fran, primero**.
 
-En el swipe en pareja, las cartas de la lista y las recomendaciones de TMDB se preparan a partir de los títulos compartidos. Random en solitario usa las dos listas como referencia y propone títulos nuevos. Puedes guardar cada sugerencia **Para mí** o **Para los dos**. Las que marcas como vistas en solitario se guardan en tus Vistas personales.
+En el swipe en pareja, las cartas de la lista y las recomendaciones de TMDB se preparan a partir de los títulos compartidos. Random en solitario usa las dos listas como referencia y propone títulos nuevos. Puedes guardar cada sugerencia **Para mí** o **Para los dos**. Las que marcas como vistas en solitario van a la lista compartida, a tu nombre. En la ficha de un título compartido puedes dejárselo a la otra persona: pasa a su **Para mí**.
 
 ## Desarrollo
 

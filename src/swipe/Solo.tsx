@@ -55,25 +55,25 @@ export function Solo({ tipo, filtros }: { tipo: TipoSesion; filtros: FiltrosAtaj
       setPorGuardar(null); pasar('der')
     } catch { avisar('No se ha podido añadir') } finally { setGuardando(false) }
   }
+  const cancelarAlta = () => {
+    if (!guardando) { setPorGuardar(null); setDevuelta(d => d + 1) }
+  }
   const cab = <Cabecera total={cartas.length} actual={Math.min(pos + 1, cartas.length)} />
   if (quedan > 0) return (
     <div className="capa funde">
       <Mesa solo cabecera={cab} cartas={cartas} pos={pos} votar={votar} devuelta={devuelta} />
-      {porGuardar && <Hoja etiqueta="Añadir a Pendientes" cerrar={() => {
-        if (!guardando) { setPorGuardar(null); setDevuelta(d => d + 1) }
-      }}>
+      {porGuardar && <Hoja etiqueta="Añadir a Pendientes" cerrar={cancelarAlta}>
         <h1 className="deco" style={css('margin:0;padding:16px 20px;font-size:26px')}>Añadir a Pendientes</h1>
         <div style={css('padding:0 20px calc(var(--sab) + 24px)')}>
           <button type="button" className="row" disabled={guardando} onClick={() => void guardar('compartida')}>Para los dos</button>
           <button type="button" className="row" disabled={guardando} onClick={() => void guardar('personal')}>Para mí</button>
+          <button type="button" className="row" disabled={guardando} onClick={cancelarAlta}>Cancelar</button>
         </div>
       </Hoja>}
       {viendo && <HojaVista t={viendo} cerrar={() => { setViendo(null); setDevuelta(d => d + 1) }}
         guardar={async (nota, temps) => {
-          const guardada = await marcarVista(sinParecida(viendo), nota, temps, { destino: 'personal' })
-          setViendo(null)
-          if (guardada) pasar('arriba')
-          else { setDevuelta(d => d + 1); avisar('Ya está en la lista compartida') }
+          if (!await marcarVista(sinParecida(viendo), nota, temps)) throw new Error('No se pudo registrar la ficha')
+          setViendo(null); pasar('arriba')
         }} />}
     </div>
   )
@@ -100,7 +100,7 @@ export function Solo({ tipo, filtros }: { tipo: TipoSesion; filtros: FiltrosAtaj
 function Cabecera({ total, actual }: { total: number; actual: number }) {
   return (
     <header style={css('position:relative;z-index:6;padding:54px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:10px')}>
-      <button className="ib" aria-label="Terminar" onClick={salir}><Equis t={20} /></button>
+      <button className="ib" aria-label="Terminar" onClick={salir} style={css('width:var(--toque);height:var(--toque);flex:none')}><Equis t={20} /></button>
       {total > 0 && <Tira n={total} va={actual} />}
       <Avatar u={useYo()} t={32} f={15} />
     </header>

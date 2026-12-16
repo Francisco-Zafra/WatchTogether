@@ -11,6 +11,8 @@ export interface Nube {
   poner(ruta: string, d: object): Promise<void>
   editar(ruta: string, cambio: (actual: Datos | null) => Datos | null, rutaEnConflicto?: string): Promise<boolean>
   mover(origen: string, destino: string, combinar: (actual: Datos, anterior: Datos | null) => Datos | null): Promise<boolean>
+  /** Como `mover`, pero a un sitio que no se puede leer. Falla si allí ya hay algo. */
+  dejar(origen: string, destino: string, combinar: (actual: Datos) => Datos): Promise<boolean>
   mezclar(ruta: string, d: object): Promise<void>
   /** Claves con puntos para tocar un campo dentro de un mapa. `undefined` borra el campo. */
   actualizar(ruta: string, d: Datos): Promise<void>

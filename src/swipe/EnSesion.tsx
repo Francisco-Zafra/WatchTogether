@@ -128,10 +128,13 @@ export function Invitacion() {
   if (!s || dentro || abierta || !otro || cerradas.includes(s.id)) return null
   return (
     <div style={css('position:absolute;left:12px;right:12px;top:calc(var(--sat) + 10px);z-index:80')}>
-      <div className="banner banner-entra" role="alert" onClick={() => { unirse(s.id); abrir({ p: 'sesion', id: s.id }) }} style={css('cursor:pointer;background:radial-gradient(130% 160% at 0% 0%,rgba(224,182,90,.24),rgba(224,182,90,.05) 55%,rgba(224,182,90,0) 80%),#2a201c;box-shadow:0 0 0 1px rgba(224,182,90,.25),0 20px 40px rgba(0,0,0,.7)')}>
-        <Avatar u={otro} t={40} f={18} />
-        <span style={css("flex:1;font:600 14px/1.3 'Inter',sans-serif;color:#f4ecdc")}>{otro.nombre} ha empezado un swipe. ¿Te unes?</span>
-        <button className="ib tap" aria-label="Cerrar aviso" onClick={e => { e.stopPropagation(); setCerradas([...cerradas, s.id]) }} style={css('background:none;width:40px;height:40px;color:#ddd2bf')}><Equis /></button>
+      <div className="banner banner-entra" role="alert" style={css('background:radial-gradient(130% 160% at 0% 0%,rgba(224,182,90,.24),rgba(224,182,90,.05) 55%,rgba(224,182,90,0) 80%),#2a201c;box-shadow:0 0 0 1px rgba(224,182,90,.25),0 20px 40px rgba(0,0,0,.7)')}>
+        <button type="button" aria-label={`Unirme al swipe de ${otro.nombre}`} onClick={() => { unirse(s.id); abrir({ p: 'sesion', id: s.id }) }}
+          style={css("display:flex;flex:1;align-items:center;gap:12px;min-height:44px;padding:0;border:0;background:none;text-align:left;cursor:pointer;font:600 14px/1.3 'Inter',sans-serif;color:#f4ecdc")}>
+          <Avatar u={otro} t={40} f={18} />
+          <span>{otro.nombre} ha empezado un swipe. ¿Te unes?</span>
+        </button>
+        <button className="ib tap" aria-label="Cerrar aviso" onClick={() => setCerradas([...cerradas, s.id])} style={css('background:none;width:44px;height:44px;color:#b5a893')}><Equis /></button>
       </div>
     </div>
   )
