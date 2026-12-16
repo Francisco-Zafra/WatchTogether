@@ -81,7 +81,7 @@ export function EnSesion({ id }: { id: string }) {
   if (!mios || !suyos || !matches || !seguidos || !otro || !items) return <div className="scr capa" />
 
   const nuevo = matches.find(m => !seguidos.includes(m)), tNuevo = nuevo && titulo(nuevo)
-  if (nuevo && tNuevo) return <Match key={nuevo} t={tNuevo} esta={() => elegir(s, nuevo, matches)} seguir={() => setSeguidos([...seguidos, nuevo])} />
+  if (nuevo && tNuevo && !viendo) return <Match key={nuevo} t={tNuevo} esta={() => elegir(s, nuevo, matches)} seguir={() => setSeguidos([...seguidos, nuevo])} />
 
   const pregunta = porGuardar && items.every(i => i.id !== porGuardar || porRecuperar(i)) && (
     <HojaOpciones titulo={`¿Añadir ${s.sorpresas[porGuardar].titulo} a Pendientes?`} cerrar={() => setPorGuardar(null)}

@@ -25,7 +25,10 @@ export function Principal() {
 function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
   const items = useApp(e => e.items), sinRed = useApp(e => e.sinRed)
   const [pestaña, setPestaña] = useState<Estado>('pendiente')
-  const [filtros, setFiltros] = useState(SIN_FILTROS)
+  const [filtrosGuardados, setFiltrosGuardados] = useState(SIN_FILTROS)
+  const filtros = useMemo(() => pestaña === 'vista' ? filtrosGuardados : { ...filtrosGuardados, vistaSoloPor: null }, [pestaña, filtrosGuardados])
+  const cambiarFiltros = (nuevos: Filtros) => setFiltrosGuardados(previos =>
+    pestaña === 'vista' ? nuevos : { ...nuevos, vistaSoloPor: previos.vistaSoloPor })
   const [orden, setOrden] = useState<Orden>(() => (localStorage.getItem(`orden_${tipo}`) as Orden | null) ?? 'Recientes')
   const [hoja, setHoja] = useState<'filtros' | 'orden' | null>(null)
   const todos = useMemo(() => items?.filter(i => i.tipo === tipo) ?? null, [items, tipo])
@@ -71,7 +74,7 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
               <button className={`chip${chips.length ? ' on' : ''}`} onClick={() => setHoja('filtros')}><Filtro />Filtros
                 {chips.length > 0 && <span style={css("min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#e0b65a;color:#1a1208;font:700 11px/20px 'Inter',sans-serif;text-align:center")}>{chips.length}</span>}
               </button>
-              {chips.map(c => <button key={c.texto} className="chip on" aria-label={`Quitar ${c.texto}`} onClick={() => setFiltros(c.quitar)}>{c.texto}<Equis t={13} g={2.4} /></button>)}
+              {chips.map(c => <button key={c.texto} className="chip on" aria-label={`Quitar ${c.texto}`} onClick={() => cambiarFiltros(c.quitar)}>{c.texto}<Equis t={13} g={2.4} /></button>)}
             </div>}
             <button className="chip" aria-label={`Ordenar: ${orden}`} onClick={() => setHoja('orden')} style={css('background:none;padding:0 2px;color:#ddd2bf')}><Ordenar />{orden}</button>
           </div>
@@ -82,7 +85,7 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
           )}
         </>}
       </div>
-      {hoja === 'filtros' && <HojaFiltros tipo={tipo} base={enPestaña!} filtros={filtros} cambiar={setFiltros} cerrar={() => setHoja(null)} />}
+      {hoja === 'filtros' && <HojaFiltros tipo={tipo} pestaña={pestaña} base={enPestaña!} filtros={filtros} cambiar={cambiarFiltros} cerrar={() => setHoja(null)} />}
       {hoja === 'orden' && <HojaOpciones titulo="Ordenar" valor={orden} cerrar={() => setHoja(null)} opciones={ORDENES[tipo].map(v => ({ v, texto: v }))}
         elegir={v => { setOrden(v); localStorage.setItem(`orden_${tipo}`, v) }} />}
     </div>
@@ -175,7 +178,7 @@ function Avisos() {
 }
 
 // ---------- Filtros ----------
-function HojaFiltros({ tipo, base, filtros: f, cambiar, cerrar }: { tipo: Tipo; base: Item[]; filtros: Filtros; cambiar: (f: Filtros) => void; cerrar: () => void }) {
+function HojaFiltros({ tipo, pestaña, base, filtros: f, cambiar, cerrar }: { tipo: Tipo; pestaña: Estado; base: Item[]; filtros: Filtros; cambiar: (f: Filtros) => void; cerrar: () => void }) {
   const usuarios = useUsuarios()
   // Solo los géneros que hay en esta pestaña, de más a menos frecuente.
   const generos = useMemo(() => {
@@ -211,6 +214,10 @@ function HojaFiltros({ tipo, base, filtros: f, cambiar, cerrar }: { tipo: Tipo; 
           <Chip simple on={f.por === null} onClick={() => cambiar({ ...f, por: null })}>Los dos</Chip>
           {usuarios.map(u => <Chip key={u.uid} simple on={f.por === u.uid} onClick={() => cambiar({ ...f, por: u.uid })}>{u.nombre}</Chip>)}
         </Grupo>
+        {pestaña === 'vista' && <Grupo titulo="Visto por">
+          {usuarios.map(u => <Chip key={u.uid} simple on={f.vistaSoloPor === u.uid} onClick={() => cambiar({ ...f, vistaSoloPor: u.uid })}>Solo {u.nombre}</Chip>)}
+          <Chip simple on={f.vistaSoloPor === null} onClick={() => cambiar({ ...f, vistaSoloPor: null })}>Da igual</Chip>
+        </Grupo>}
       </div>
       <div style={css('flex:none;padding:0 20px calc(var(--sab) + 34px)')}><span className="glow g"><button className="btn gold" onClick={cerrar} style={css('height:56px')}>Ver {total} {cosa}</button></span></div>
     </Hoja>

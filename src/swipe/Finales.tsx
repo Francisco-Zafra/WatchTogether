@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Sesion, Titulo, Usuario, Votos } from '../lib/tipos'
 import { avisar, useApp, useUsuarios } from '../lib/almacen'
 import { abrir, cerrar } from '../lib/nav'
-import { elegir, meterPrisa, otraRonda, preferir } from '../lib/sesion'
+import { elegir, meterPrisa, otraRonda, preferir, RANDOM } from '../lib/sesion'
 import { imagen } from '../lib/tmdb'
 import { año, duracion, nota, tamTitulo, unir } from '../lib/formato'
 import { emitidas } from '../lib/series'
@@ -130,7 +130,7 @@ export function Casi({ s, votos, titulo }: { s: Sesion; votos: Record<string, Vo
         })}
       </main>
       <Pie abajo={40}>
-        <span className="glow g"><button className="btn gold" disabled={ocupado} onClick={() => void pedir()} style={css('height:58px;flex-direction:column;gap:0')}><span style={css("font:700 17px 'Inter',sans-serif")}>Otra ronda</span><span style={css("font:500 12px 'Inter',sans-serif;color:#4a2a0e")}>con 10 sugerencias nuevas</span></button></span>
+        {!s.atajos.includes(RANDOM) && <span className="glow g"><button className="btn gold" disabled={ocupado} onClick={() => void pedir()} style={css('height:58px;flex-direction:column;gap:0')}><span style={css("font:700 17px 'Inter',sans-serif")}>Otra ronda</span><span style={css("font:500 12px 'Inter',sans-serif;color:#4a2a0e")}>con 10 sugerencias nuevas</span></button></span>}
         <button className="btn text" onClick={cerrar}>Lo dejamos por hoy</button>
       </Pie>
     </Lienzo>
@@ -180,7 +180,9 @@ export function FinMatches({ s, matches, titulo }: { s: Sesion; matches: string[
       <Pie abajo={34}>
         <span className="glow g"><button className="btn gold" disabled={suerte || mia === foco} onClick={() => n === 1 ? elegir(s, foco, matches) : preferir(s.id, foco)} style={css('height:56px')}>Me vale esta</button></span>
         <button className="btn ghost" disabled={suerte} onClick={sortear} style={css('height:50px')}><Dado />Que lo decida la suerte</button>
-        <button className="btn text" disabled={suerte || ocupado} onClick={() => void pedir()} style={css('height:40px;font-size:14px')}>Otra ronda</button>
+        {s.atajos.includes(RANDOM)
+          ? <button className="btn text" disabled={suerte} onClick={cerrar} style={css('height:40px;font-size:14px')}>Lo dejamos por hoy</button>
+          : <button className="btn text" disabled={suerte || ocupado} onClick={() => void pedir()} style={css('height:40px;font-size:14px')}>Otra ronda</button>}
       </Pie>
     </Lienzo>
   )

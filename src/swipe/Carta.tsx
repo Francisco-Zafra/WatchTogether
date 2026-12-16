@@ -146,7 +146,7 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
           <span style={css('position:absolute;right:0;top:4px;width:46px;height:52px;background:#3a2c26;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,12% 86%,0 70%,14% 52%,0 34%,12% 18%);border-radius:0 8px 8px 0;transform:rotate(8deg)')} />
           <span style={css('position:absolute;inset:0;display:grid;place-items:center;color:#ddd2bf')}><Equis t={24} g={2.6} /></span>
         </button>
-        {puedeVer && <button aria-label="Ya la he visto" onClick={() => echar('arriba')} style={css('border:0;background:none;padding:0;cursor:pointer')}>{OJO}</button>}
+        {puedeVer && <button onClick={() => echar('arriba')} style={css(BOTON)}>{OJO}<span style={css(PIE)}>Ya la he visto</span></button>}
         <button aria-label="¡Esta!" onClick={() => echar('der')} style={css('border:0;background:none;padding:0;cursor:pointer;filter:drop-shadow(0 0 22px rgba(224,182,90,.55)) drop-shadow(0 8px 10px rgba(0,0,0,.6))')}>
           <span className="ticket" style={css('width:104px;height:66px;color:#1a1208')}><Visto t={30} g={3} /></span>
         </button>

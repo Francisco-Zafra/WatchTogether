@@ -88,8 +88,12 @@ export function cambioVistaPor(i: Item, uid: string, nota: number | null, tempor
   if (!nueva && i.estado === 'pendiente' && !todos.every(u => temporadasPor[u]?.length)) return { valoraciones, temporadasPor, vistaPor }
   return { valoraciones, temporadasPor, vistaPor, ...(completa ? { estadoSerie: 'terminada', estado: 'vista', vistaEn: ahora } : { estadoSerie, estado: pestañaDe(estadoSerie) }) }
 }
-/** Vuelve a Pendientes sin olvidar quién la ha visto. */
-export const cambioVerJuntos = (i: Item): Partial<Item> => ({ estado: 'pendiente', vistaEn: null, ...(i.tipo === 'tv' ? { estadoSerie: 'pendiente' as const } : {}) })
+/** Vuelve a Pendientes sin olvidar quién la ha visto. Desde el swipe cuenta como una nueva adición. */
+export const cambioVerJuntos = (i: Item, añadidaPor?: string): Partial<Item> => ({
+  estado: 'pendiente', vistaEn: null,
+  ...(i.tipo === 'tv' ? { estadoSerie: 'pendiente' as const } : {}),
+  ...(añadidaPor ? { añadidaPor, añadidaEn: Date.now() } : {}),
+})
 
 export function cambioEstadoSerie(i: Item, e: EstadoSerie, todos: string[]): Partial<Item> {
   const completa = e === 'al_dia' || e === 'terminada'

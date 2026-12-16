@@ -40,5 +40,5 @@ export function marcarVista(t: Titulo, nota: number | null, temporadas: number[]
   if (i) cambiar(i.id, cambioVistaPor(i, quien, nota, temporadas, todos(), false))
   else { const n = nuevoItem(t, 'sugerencia'); guardarItem({ ...n, ...cambioVistaPor(n, quien, nota, temporadas, todos(), true) }) }
 }
-export const verJuntos = (i: Item) => cambiar(i.id, cambioVerJuntos(i))
+export const verJuntos = (i: Item, añadidaPor?: string) => cambiar(i.id, cambioVerJuntos(i, añadidaPor))
 export const cerrarAviso = (id: string) => intentar(nube.poner(`avisos/${yo()}/cerrados/${id}`, { cerradoEn: Date.now() }))

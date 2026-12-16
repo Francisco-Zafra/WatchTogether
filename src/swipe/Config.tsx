@@ -20,6 +20,7 @@ export function Config() {
   const pasan = useMemo(() => candidatas(items ?? [], tipo, filtrosDe(ajustes, sel, extra)), [items, tipo, ajustes, sel, extra])
   const random = sel.includes(RANDOM)
   const cartas = random ? CARTAS_RANDOM : Math.min(pasan.length, MAX_CARTAS - ajustes.sorpresas) + ajustes.sorpresas
+  const resumenMazo = random ? `Hasta ${cartas} cartas` : `${cartas} ${cartas === 1 ? 'carta' : 'cartas'}`
   const abanico = pasan.slice(0, 5), desde = Math.floor((5 - abanico.length) / 2)
 
   const empezar = async () => {
@@ -78,7 +79,7 @@ export function Config() {
                 })}
               </div>
             </div>
-            <p style={css("margin:0;text-align:center;font:500 14px/1.4 'Inter',sans-serif;color:#ddd2bf")}><span style={css('color:#f1cd77;font-weight:700')}>{random ? 'Sin límite' : `${cartas} ${cartas === 1 ? 'carta' : 'cartas'}`}</span>{random ? ' · todo sorpresas de TMDB' : ajustes.sorpresas > 0 && ` · ${ajustes.sorpresas} sorpresas de TMDB`}</p>
+            <p style={css("margin:0;text-align:center;font:500 14px/1.4 'Inter',sans-serif;color:#ddd2bf")}><span style={css('color:#f1cd77;font-weight:700')}>{resumenMazo}</span>{random ? ' · todo sorpresas de TMDB' : ajustes.sorpresas > 0 && ` · ${ajustes.sorpresas} sorpresas de TMDB`}</p>
           </section>
         </main>
         <div style={css('position:relative;flex:none;padding:20px 20px calc(var(--sab) + 34px);display:flex;flex-direction:column;gap:6px')}>

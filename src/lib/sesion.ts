@@ -8,10 +8,10 @@ import { guardarItem, nuevoItem, verJuntos } from './acciones'
 import { descubrir, detalle, idDe, recomendaciones, type Resultado } from './tmdb'
 import { idsGenero } from './generos'
 
-/** La tira de película del diseño tiene 24 fotogramas: es el tope del mazo. */
+/** Tope del mazo en los swipes que combinan la lista y las sorpresas. */
 export const MAX_CARTAS = 24
 /** "Random": mazo solo de sorpresas. No es un atajo editable, así que va aparte. */
-export const RANDOM = 'random', CARTAS_RANDOM = 20
+export const RANDOM = 'random', CARTAS_RANDOM = 25
 const CADUCA = 3 * 3600_000
 export const vigente = (s: Sesion) => Date.now() - s.creadaEn < CADUCA
 
@@ -34,11 +34,11 @@ export const filtrosDe = (a: Ajustes, ids: string[], extra: FiltrosAtajo | null)
   [...a.atajos.filter(x => ids.includes(x.id)).map(x => x.filtros), ...(extra ? [extra] : [])]
 export const candidatas = (items: Item[], tipo: TipoSesion, f: FiltrosAtajo[]) => items.filter(i => pasaAtajos(i, tipo, f))
 
-/** Por dónde va un swipe sin límite: qué ha salido ya y por qué página del catálogo va cada tipo. */
+/** Progreso al cargar sugerencias por tandas: títulos probados y páginas consultadas. */
 export interface Rastro { pagina: Record<Tipo, number>; fin: Record<Tipo, boolean>; probadas: Set<string> }
 export const rastroNuevo = (): Rastro => ({ pagina: { movie: 1, tv: 1 }, fin: { movie: false, tv: false }, probadas: new Set() })
 
-/** Parecidas a lo que ya tenéis; si no llega, populares que cumplan los filtros. Con `rastro` sigue hasta agotar TMDB. */
+/** Parecidas a lo que ya tenéis; si no llega, populares que cumplan los filtros. `rastro` permite continuar la búsqueda. */
 export async function buscarSorpresas(n: number, tipo: TipoSesion, f: FiltrosAtajo[], items: Item[], excluir: string[] = [], rastro?: Rastro): Promise<Sorpresa[]> {
   if (n <= 0) return []
   const tipos: Tipo[] = tipo === 'ambos' ? ['movie', 'tv'] : [tipo]
@@ -90,13 +90,17 @@ export async function buscarSorpresas(n: number, tipo: TipoSesion, f: FiltrosAta
 
   const res: Sorpresa[] = []
   for (let k = 0; k < (rastro ? elegibles.length : Math.min(elegibles.length, 40)) && res.length < n; k += n) {
-    const tanda = await Promise.allSettled(elegibles.slice(k, k + n).map(async r => ({ ...await detalle(r.tipo, r.tmdbId), parecidaA: r.parecidaA })))
+    const candidatas = elegibles.slice(k, k + n)
+    const tanda = await Promise.allSettled(candidatas.map(async r => ({ ...await detalle(r.tipo, r.tmdbId), parecidaA: r.parecidaA })))
     if (rastro) {
       const mal = tanda.find(x => x.status === 'rejected')
       if (mal && !tanda.some(x => x.status === 'fulfilled')) throw mal.reason
-      elegibles.slice(k, k + n).forEach(r => rastro.probadas.add(r.id))
     }
-    for (const t of tanda) if (t.status === 'fulfilled' && (rastro || res.length < n) && f.every(x => pasaTitulo(t.value, x))) res.push(t.value)
+    for (const [j, t] of tanda.entries()) {
+      rastro?.probadas.add(candidatas[j].id)
+      if (t.status === 'fulfilled' && f.every(x => pasaTitulo(t.value, x))) res.push(t.value)
+      if (res.length === n) break
+    }
     // Con filtro de duración puede caer la tanda entera: se sigue buscando antes de decir que no queda nada.
     if (!res.length && k + n >= elegibles.length && quedan()) await ampliar()
   }
@@ -139,7 +143,7 @@ export function aPendientes(s: Sorpresa) {
   const titulo = sinParecida(s)
   const i = leer().items?.find(x => x.id === idDe(titulo))
   if (!i) guardarItem(nuevoItem(titulo, 'sugerencia'))
-  else if (porRecuperar(i)) verJuntos(i)
+  else if (porRecuperar(i)) verJuntos(i, yo())
 }
 export const porRecuperar = (i: Item) => i.estado !== 'pendiente' && vistaSolo(i) !== null && vistaSolo(i) !== yo()
 
@@ -161,6 +165,7 @@ export function elegir(s: Sesion, carta: string, matches: string[]) {
 }
 
 export async function otraRonda(s: Sesion): Promise<boolean> {
+  if (s.atajos.includes(RANDOM)) return false
   const { ajustes, items } = leer(), jugadas = [...s.jugadas, ...s.mazo]
   const nuevas = await buscarSorpresas(10, s.tipo, filtrosDe(ajustes, s.atajos, s.filtrosExtra), items ?? [], jugadas)
   if (!nuevas.length) return false

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './tipos'
 import { alDiaDe, cambioEstadoSerie, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
-import { AJUSTES, pasaAtajos, SIN_ATAJO } from './filtros'
+import { AJUSTES, pasaAtajos, pasaFiltros, SIN_ATAJO, SIN_FILTROS } from './filtros'
 import { barajarPor, tamTitulo } from './formato'
 import { aTitulo } from './tmdb'
 
@@ -39,12 +39,35 @@ describe('visto por cada uno', () => {
     expect(j.estado).toBe('pendiente'); expect(j.vistaPor.f).toBeTruthy()
     expect({ ...j, ...cambioVistaPor(j, 'e', null, [], dos, false) }.estado).toBe('vista')
   })
+  it('al recuperar una sugerencia desde el swipe, la añade quien la quiere dejar en Pendientes', () => {
+    const vista = peli({ estado: 'vista', añadidaPor: 'f', vistaPor: { f: 1 }, valoraciones: { f: 3 } })
+    const pendiente = { ...vista, ...cambioVerJuntos(vista, 'e') }
+
+    expect(pendiente).toMatchObject({ estado: 'pendiente', añadidaPor: 'e', vistaPor: { f: 1 }, valoraciones: { f: 3 } })
+    expect(pendiente.añadidaEn).toBeGreaterThan(vista.añadidaEn)
+    expect(pasaFiltros(pendiente, { ...SIN_FILTROS, por: 'e' })).toBe(true)
+    expect(pasaFiltros(pendiente, { ...SIN_FILTROS, por: 'f' })).toBe(false)
+  })
   it('en Pendientes sigue en Pendientes si solo la ha visto uno', () => {
     expect({ ...peli(), ...cambioVistaPor(peli(), 'f', null, [], dos, false) }.estado).toBe('pendiente')
   })
   it('lo guardado antes cuenta como de los dos', () => {
     const { temporadasPor: _, vistaPor: __, ...viejo } = serie()
     expect(alDiaDe(viejo as Item, 'f', dos).temporadasPor).toEqual({ f: [1], e: [1] })
+  })
+  it('filtra Vistas por una sola persona, incluidas las series terminadas', () => {
+    const soloFran = { ...SIN_FILTROS, vistaSoloPor: 'f' }
+    const soloElena = { ...SIN_FILTROS, vistaSoloPor: 'e' }
+    const deFran = peli({ estado: 'vista', vistaPor: { f: 1 } })
+    const deElena = serie({ estado: 'vista', estadoSerie: 'terminada', vistaPor: { e: 1 } })
+    const deLosDos = peli({ estado: 'vista', vistaPor: { f: 1, e: 2 } })
+    const abandonada = serie({ ...deElena, estadoSerie: 'abandonada' })
+    const pendiente = peli({ ...deFran, estado: 'pendiente' })
+    const { vistaPor: _, ...antigua } = peli({ estado: 'vista', vistaEn: 1 })
+    const vistas = [deFran, deElena, deLosDos, abandonada, pendiente, alDiaDe(antigua as Item, 'f', dos)]
+
+    expect(vistas.filter(i => pasaFiltros(i, soloFran))).toEqual([deFran])
+    expect(vistas.filter(i => pasaFiltros(i, soloElena))).toEqual([deElena])
   })
 })
 describe('swipe', () => {

@@ -5,8 +5,8 @@ import { durChip, duracion, unir } from './formato'
 // ---------- Pantalla principal ----------
 export type EstadoHoja = 'al_dia' | 'a_medias' | 'nueva'
 export type Temps = '1-2' | '3-5' | 'mas'
-export interface Filtros { generos: string[]; durMax: number | null; notaMin: number | null; por: string | null; estados: EstadoHoja[]; temps: Temps[] }
-export const SIN_FILTROS: Filtros = { generos: [], durMax: null, notaMin: null, por: null, estados: [], temps: [] }
+export interface Filtros { generos: string[]; durMax: number | null; notaMin: number | null; por: string | null; vistaSoloPor: string | null; estados: EstadoHoja[]; temps: Temps[] }
+export const SIN_FILTROS: Filtros = { generos: [], durMax: null, notaMin: null, por: null, vistaSoloPor: null, estados: [], temps: [] }
 
 export const DURACIONES = [105, 120, 150]
 export const NOTAS = [6, 7, 7.5, 8]
@@ -17,6 +17,10 @@ export function pasaFiltros(i: Item, f: Filtros): boolean {
   if (f.generos.length && !f.generos.some(g => i.generos.includes(g))) return false
   if (f.notaMin !== null && i.nota < f.notaMin) return false
   if (f.por && i.añadidaPor !== f.por) return false
+  if (f.vistaSoloPor) {
+    if (i.estado !== 'vista' || i.estadoSerie === 'abandonada' || !i.vistaPor[f.vistaSoloPor]) return false
+    if (Object.entries(i.vistaPor).some(([uid, fecha]) => uid !== f.vistaSoloPor && fecha)) return false
+  }
   if (i.tipo === 'movie') return f.durMax === null || (i.duracion !== null && i.duracion < f.durMax)
   if (f.estados.length) {
     const a = avance(i), n = temporadaNueva(i) !== null
@@ -35,6 +39,7 @@ export function chipsDe(f: Filtros, nombre: (uid: string) => string): { texto: s
     ...f.temps.map(t => ({ texto: `${t === 'mas' ? '+5' : t} temp.`, quitar: { ...f, temps: f.temps.filter(x => x !== t) } })),
     ...(f.notaMin ? [{ texto: `${f.notaMin}+`, quitar: { ...f, notaMin: null } }] : []),
     ...(f.por ? [{ texto: nombre(f.por), quitar: { ...f, por: null } }] : []),
+    ...(f.vistaSoloPor ? [{ texto: `Solo ${nombre(f.vistaSoloPor)}`, quitar: { ...f, vistaSoloPor: null } }] : []),
   ]
 }
 
