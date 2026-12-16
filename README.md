@@ -1,0 +1,24 @@
+# WatchTogether
+
+PWA para decidir entre dos qué ver: lista compartida de pelis y series y un swipe a la vez desde los dos móviles.
+React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola en GitHub Pages al subir a `main`.
+
+## Puesta en marcha (una vez)
+
+1. **Auth** (consola de Firebase): activa solo Google. En *Dominios autorizados* deja `localhost` y `francisco-zafra.github.io`.
+2. **Firestore**: crea la base de datos y pega `firestore.rules` en *Reglas*, cambiando `CORREO_FRAN` y `CORREO_ELENA` por los correos reales. Hazlo en la consola: el repo es público.
+3. **TMDB**: crea a mano el documento `config/tmdb` con el campo de texto `token` = token de lectura (el largo, v4).
+4. **GitHub**: *Settings → Pages → Source: GitHub Actions*.
+5. Abre la app en Chrome y *Instalar aplicación*. El primero que entra se queda el dorado y el segundo el rojo: **Fran, primero**.
+
+## Desarrollo
+
+| Orden | Qué hace |
+| --- | --- |
+| `npm run dev` | Contra el Firebase de verdad |
+| `npm run demo` | Datos inventados, sin Firebase ni TMDB. Con `?como=elena` en otra pestaña se prueba el swipe a dos. `?reiniciar` vuelve a empezar |
+| `npm run dev:local` | TMDB de verdad, base de datos en el navegador. Necesita `.env.tmdb.local` con `VITE_TMDB_TOKEN=...` (git lo ignora). Arriba hay un selector Fran / Elena para probar el swipe a dos |
+| `npm test` | Lógica |
+| `npm run test:reglas` | Reglas en el emulador (necesita Java 21 o más) |
+
+`recursos/iconos.py` regenera los iconos a partir del PNG original. `src/ui/diseno.css` es el CSS común del lienzo, copiado tal cual.

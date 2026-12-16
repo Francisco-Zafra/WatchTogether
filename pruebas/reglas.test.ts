@@ -1,0 +1,44 @@
+import { readFileSync } from 'node:fs'
+import { afterAll, beforeAll, describe, it } from 'vitest'
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore'
+
+let t: RulesTestEnvironment
+const db = (uid: string, email: string, email_verified = true) => t.authenticatedContext(uid, { email, email_verified }).firestore()
+const fran = () => db('f', 'CORREO_FRAN'), extraño = () => db('x', 'otro@ejemplo.com')
+
+beforeAll(async () => {
+  t = await initializeTestEnvironment({
+    projectId: 'demo-watchtogether',
+    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  })
+  await t.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), 'config/tmdb'), { token: 'x' }) })
+})
+afterAll(() => t.cleanup())
+
+describe('Firestore', () => {
+  it('los de casa leen y escriben', async () => {
+    await assertSucceeds(setDoc(doc(fran(), 'items/movie_1'), { titulo: 'x' }))
+    await assertSucceeds(getDocs(collection(fran(), 'items')))
+    await assertSucceeds(setDoc(doc(fran(), 'ajustes/compartidos'), { sorpresas: 5 }))
+    await assertSucceeds(setDoc(doc(fran(), 'sesiones/s1'), { estado: 'esperando' }))
+    await assertSucceeds(getDoc(doc(fran(), 'config/tmdb')))
+  })
+  it('nadie escribe config', () => assertFails(setDoc(doc(fran(), 'config/tmdb'), { token: 'y' })))
+  it('otra cuenta, sin verificar o sin sesión: nada', async () => {
+    for (const d of [extraño(), db('f', 'CORREO_FRAN', false), t.unauthenticatedContext().firestore()]) {
+      for (const r of ['config/tmdb', 'items/movie_1', 'usuarios/f', 'sesiones/s1', 'ajustes/compartidos']) await assertFails(getDoc(doc(d, r)))
+      await assertFails(setDoc(doc(d, 'items/movie_2'), { titulo: 'x' }))
+      await assertFails(setDoc(doc(d, 'usuarios/x'), { nombre: 'x' }))
+    }
+  })
+  it('cada uno solo toca lo suyo', async () => {
+    await assertSucceeds(setDoc(doc(fran(), 'usuarios/f'), { nombre: 'Fran' }))
+    await assertFails(setDoc(doc(fran(), 'usuarios/e'), { nombre: 'x' }))
+    await assertSucceeds(setDoc(doc(fran(), 'sesiones/s1/votos/f'), { a: true }))
+    await assertFails(setDoc(doc(fran(), 'sesiones/s1/votos/e'), { a: true }))
+    await assertSucceeds(getDoc(doc(fran(), 'sesiones/s1/votos/e')))
+    await assertSucceeds(setDoc(doc(fran(), 'avisos/f/cerrados/a'), { en: 1 }))
+    await assertFails(getDoc(doc(fran(), 'avisos/e/cerrados/a')))
+  })
+})

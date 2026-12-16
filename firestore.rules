@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // El repo es público: los correos reales solo se ponen en la consola de Firebase.
+    function esDeCasa() {
+      return request.auth != null && request.auth.token.email_verified == true &&
+        request.auth.token.email in ['CORREO_FRAN', 'CORREO_ELENA'];
+    }
+    match /config/{doc}   { allow read: if esDeCasa(); allow write: if false; }
+    match /usuarios/{uid} {
+      allow read: if esDeCasa();
+      allow write: if esDeCasa() && request.auth.uid == uid;
+    }
+    match /ajustes/{doc}  { allow read, write: if esDeCasa(); }
+    match /items/{id}     { allow read, write: if esDeCasa(); }
+    match /avisos/{uid}/{rest=**} {
+      allow read, write: if esDeCasa() && request.auth.uid == uid;
+    }
+    match /sesiones/{id} {
+      allow read, write: if esDeCasa();
+      match /votos/{uid} {
+        allow read: if esDeCasa();
+        allow write: if esDeCasa() && request.auth.uid == uid;
+      }
+    }
+  }
+}

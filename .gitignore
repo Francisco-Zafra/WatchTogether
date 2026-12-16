@@ -1,0 +1,10 @@
+node_modules
+dist
+*.local
+*.log
+.firebase
+.firebaserc
+# Reglas con los correos reales: no se suben (el repo es público)
+*.privado.rules
+# Tokens: nunca al repo
+.env*

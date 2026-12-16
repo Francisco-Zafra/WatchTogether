@@ -1,0 +1,118 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Tipo, Titulo } from '../lib/tipos'
+import { useApp } from '../lib/almacen'
+import { añadir } from '../lib/acciones'
+import { cerrar } from '../lib/nav'
+import { buscar, detalle, type Resultado } from '../lib/tmdb'
+import { año, duracion, nota as fNota, unir } from '../lib/formato'
+import { emitidas } from '../lib/series'
+import { Fallo, Hoja, NOMBRE_TIPO, Poster } from '../ui/base'
+import { Entrada, Equis, Estrella, Lapiz, Lupa, Mas, Visto } from '../ui/iconos'
+import { css } from '../ui/css'
+
+const detalles = new Map<string, Promise<Titulo>>()
+function pedirDetalle(r: Resultado) {
+  let p = detalles.get(r.id)
+  if (!p) { p = detalle(r.tipo, r.tmdbId); detalles.set(r.id, p); p.catch(() => detalles.delete(r.id)) }
+  return p
+}
+
+export function Anadir() {
+  const [texto, setTexto] = useState(''), [filtro, setFiltro] = useState<Tipo | null>(null)
+  const [res, setRes] = useState<Resultado[] | null>(null), [estado, setEstado] = useState<'quieto' | 'buscando' | 'fallo'>('quieto')
+  const [elegido, setElegido] = useState<string | null>(null)
+  const campo = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const q = texto.trim(), c = new AbortController()
+    if (q.length < 2) { setRes(null); setEstado('quieto'); return }
+    setEstado('buscando')
+    const t = setTimeout(() => {
+      buscar(q, c.signal).then(r => { setRes(r); setEstado('quieto'); setElegido(null) }, e => { if (!c.signal.aborted) { console.error(e); setEstado('fallo') } })
+    }, 300)
+    return () => { clearTimeout(t); c.abort() }
+  }, [texto])
+
+  const lista = res?.filter(r => !filtro || r.tipo === filtro)
+  return (
+    <Hoja cerrar={cerrar} etiqueta="Añadir a la cartelera" estilo="top:calc(var(--sat) + 10px);max-height:none">
+      <div style={css('flex:none;padding:18px 20px 0;display:flex;flex-direction:column;gap:16px')}>
+        <div style={css('display:flex;align-items:center;justify-content:space-between')}>
+          <h1 className="deco" style={css('margin:0;font-size:26px;color:#f4ecdc')}>Añadir a la cartelera</h1>
+          <button aria-label="Cerrar" onClick={cerrar} style={css('flex:none;width:44px;height:44px;border:0;padding:0;background:none;display:grid;place-items:center;color:#ddd2bf;cursor:pointer')}>
+            <span style={css('width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:rgba(244,236,220,.08)')}><Equis t={16} g={2.2} /></span>
+          </button>
+        </div>
+        <label className="field" style={css('height:46px;padding:0 4px 0 14px')}>
+          <span className="sr">Buscar en TMDB</span><Lupa />
+          <input ref={campo} autoFocus value={texto} onChange={e => setTexto(e.target.value)} enterKeyHint="search" autoComplete="off" />
+          {texto && <button aria-label="Borrar búsqueda" onClick={() => { setTexto(''); campo.current?.focus() }} style={css('flex:none;width:40px;height:40px;border:0;padding:0;background:none;display:grid;place-items:center;color:#b5a893;cursor:pointer')}>
+            <span style={css('width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(244,236,220,.12)')}><Equis t={12} g={2.4} /></span>
+          </button>}
+        </label>
+        <div role="tablist" style={css('display:flex;gap:22px')}>
+          {([[null, 'Todo'], ['movie', 'Pelis'], ['tv', 'Series']] as const).map(([v, n]) => (
+            <button key={n} className={`tab tap${filtro === v ? ' on' : ''}`} role="tab" aria-selected={filtro === v} onClick={() => setFiltro(v)}>{n}</button>
+          ))}
+        </div>
+      </div>
+      <div className="scroll-hoja" style={css('flex:1;padding:8px 10px calc(var(--sab) + 24px);display:flex;flex-direction:column;gap:16px')}>
+        {estado === 'fallo' ? <Fallo texto="No se ha podido buscar" />
+          : !res && estado === 'buscando' ? [0, 1, 2, 3].map(n => (
+            <div key={n} style={css('display:flex;gap:14px;align-items:center;padding:0 10px')}>
+              <div className="fantasma" style={css('width:56px;height:84px;border-radius:4px')} /><div className="fantasma" style={css('height:16px;flex:1;border-radius:4px')} />
+            </div>))
+          : lista?.length === 0 ? <Fallo texto="Sin resultados" />
+          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} elegir={() => setElegido(r.id)} />)}
+      </div>
+    </Hoja>
+  )
+}
+
+const CIRCULO = 'border-radius:50%;display:grid;place-items:center;'
+function Fila({ r, abierto, elegir }: { r: Resultado; abierto: boolean; elegir: () => void }) {
+  const items = useApp(e => e.items)
+  const ya = useMemo(() => items?.some(i => i.id === r.id) ?? false, [items, r.id])
+  const [t, setT] = useState<Titulo | null>(null), [nota, setNota] = useState(''), [fallo, setFallo] = useState(false), [ocupado, setOcupado] = useState(false)
+  const caja = useRef<HTMLDivElement>(null)
+  // Duración y temporadas solo vienen en el detalle: se pide cuando la fila se ve.
+  useEffect(() => {
+    let vivo = true
+    const o = new IntersectionObserver(e => { if (e[0].isIntersecting) { o.disconnect(); pedirDetalle(r).then(x => { if (vivo) setT(x) }, () => {}) } })
+    o.observe(caja.current!); return () => { vivo = false; o.disconnect() }
+  }, [r])
+  const dura = t && (r.tipo === 'movie' ? duracion(t.duracion) : `${emitidas(t).length || t.temporadas.length} temp.`)
+  const activo = abierto && !ya, serie = r.tipo === 'tv'
+  const guardar = async () => {
+    setOcupado(true); setFallo(false)
+    try { añadir(await pedirDetalle(r), nota) } catch { setFallo(true) } finally { setOcupado(false) }
+  }
+  return (
+    <div ref={caja} style={css(activo ? 'background:radial-gradient(140% 120% at 0% 0%,rgba(200,40,60,.18),rgba(200,40,60,0) 70%);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:12px' : 'padding:0 10px;display:flex;flex-direction:column;gap:12px')}>
+      <div style={css('display:flex;gap:14px;align-items:center')} onClick={() => { if (!ya) elegir() }}>
+        <Poster t={r} w={56} h={84} r={4} />
+        <div style={css('flex:1;min-width:0;display:flex;flex-direction:column;gap:5px')}>
+          <span style={css(`align-self:flex-start;font:700 10px 'Inter',sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:4px 7px;border-radius:4px;${serie ? 'background:rgba(224,182,90,.18);color:#f1cd77' : 'background:rgba(244,236,220,.1);color:#ddd2bf'}`)}>{NOMBRE_TIPO[r.tipo]}</span>
+          <span style={css("font:600 16px 'Inter',sans-serif;color:#f4ecdc")}>{r.titulo}</span>
+          <span style={css("display:flex;align-items:center;gap:5px;font:500 13px 'Inter',sans-serif;color:#b5a893")}>
+            {unir(año(r.fecha), dura)}{r.nota > 0 && <>{(r.fecha || dura) && ' · '}<Estrella />{fNota(r.nota)}</>}
+          </span>
+          {ya && <span style={css("font:600 13px 'Inter',sans-serif;color:#f1cd77")}>Ya está en cartel. ¿Tan buena era?</span>}
+          {fallo && <span role="alert" style={css("font:600 13px 'Inter',sans-serif;color:#ff9b9b")}>No se ha podido añadir</span>}
+        </div>
+        {ya ? <span style={css('flex:none;width:44px;display:grid;place-items:center;color:#e0b65a')}><Entrada /></span>
+          : activo ? <span aria-hidden="true" style={css('flex:none;width:44px;height:44px;display:grid;place-items:center')}><span style={css(CIRCULO + 'width:28px;height:28px;background:#c8283c;color:#fff')}><Visto t={15} g={2.8} /></span></span>
+          : <button aria-label={`Añadir ${r.titulo}`} style={css('flex:none;width:44px;height:44px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer;color:#ddd2bf')}><span style={css(CIRCULO + 'width:32px;height:32px;background:rgba(244,236,220,.08)')}><Mas t={16} /></span></button>}
+      </div>
+      {activo && (
+        <form onSubmit={e => { e.preventDefault(); void guardar() }} style={css('padding:2px 0 0')}>
+          <label className="field" style={css('height:44px;padding:0 5px 0 14px;gap:8px')}>
+            <span className="sr">Nota opcional</span><Lapiz t={16} g={1.8} />
+            <input value={nota} maxLength={280} placeholder="Nota opcional" onChange={e => setNota(e.target.value)} style={css('font-size:15px')} />
+            <button type="submit" disabled={ocupado} className="tap" style={css("flex:none;height:34px;padding:0 14px;border:0;border-radius:17px;background:#a3162b;color:#fff;font:600 14px 'Inter',sans-serif;cursor:pointer")}>Añadir</button>
+          </label>
+        </form>
+      )}
+    </div>
+  )
+}

@@ -1,0 +1,75 @@
+/* Ajustes propios de la app, encima de diseno.css */
+:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); color-scheme: dark }
+html, body, #root { height: 100% }
+body { overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none }
+input, textarea { user-select: text; -webkit-user-select: text }
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid #f1cd77; outline-offset: 2px }
+button { color: inherit }
+button:disabled { opacity: .45; cursor: default }
+
+.app { position: relative; height: 100%; margin: 0 auto; overflow: clip; background: #0c0909 }
+@media (min-width: 600px) { .app { width: 390px } }
+.capa { position: absolute; inset: 0 }
+/* clip y no hidden: con hidden, un foco podría desplazar la pantalla */
+.scr { width: 100%; height: 100%; overflow: clip }
+/* El grano va en el fondo, no por encima como en el lienzo: sobre los pósters reales molestaba. */
+.scr { background-image:radial-gradient(rgba(255,240,220,.018) 1px,transparent 1.3px),radial-gradient(rgba(0,0,0,.12) 1px,transparent 1.3px);background-size:3px 3px,5px 5px;background-position:0 0,1px 2px }
+.scr::after { content: none }
+.scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none }
+/* Los halos son más anchos que la pantalla: sin esta caja, el scroll podría irse de lado. */
+.halo { position: absolute; inset: 0; height: 600px; overflow: clip; pointer-events: none }
+.scroll::-webkit-scrollbar, .fila::-webkit-scrollbar { display: none }
+.fila { display: flex; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain }
+/* El lienzo reserva 44 px para la barra de estado; aquí manda la zona segura real del móvil. */
+.cab { padding-top: calc(var(--sat) + var(--t, 14px)) !important }
+/* Sinopsis larga en la carta: se lee deslizando arriba y abajo; a los lados sigue siendo swipe. */
+.sinopsis { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding-bottom: 20px; -webkit-mask: linear-gradient(0deg, transparent, #000 24px); mask: linear-gradient(0deg, transparent, #000 24px) }
+.sinopsis::-webkit-scrollbar { display: none }
+.poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block }
+.av { overflow: hidden }
+.av img { width: 100%; height: 100%; object-fit: cover; display: block }
+/* 44 px de zona táctil aunque el dibujo sea menor */
+.chip, .tap { position: relative }
+.chip::before, .tap::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%) }
+.chip:active, .ib:active, .btn:active, .tile:active { opacity: .8 }
+.tile { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font: inherit }
+
+/* Hojas y velos */
+.velo { position: absolute; inset: 0; background: rgba(5,3,3,.55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: aparecer .2s }
+.hoja { max-height: calc(100% - var(--sat) - 10px); display: flex; flex-direction: column; animation: subir .3s cubic-bezier(.2,.8,.2,1) }
+.hoja .scroll-hoja { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; min-height: 0 }
+.bocadillo { animation: brotar .16s ease-out }
+.sube { animation: subir .32s cubic-bezier(.2,.8,.2,1) }
+.funde { animation: aparecer .22s }
+.banner-entra { position: relative; overflow: hidden; animation: caer .5s cubic-bezier(.2,.9,.3,1.1) }
+.banner-entra::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgba(255,236,190,.4) 50%, transparent 65%); transform: translateX(-100%); animation: destello .9s .35s ease-out }
+
+/* Carga */
+.fantasma { background: linear-gradient(100deg, #1b1513 30%, #2a201c 50%, #1b1513 70%); background-size: 300% 100%; animation: brillo 1.6s linear infinite }
+
+@keyframes aparecer { from { opacity: 0 } }
+@keyframes subir { from { transform: translateY(100%) } }
+@keyframes brotar { from { opacity: 0; transform: translateY(-6px) scale(.97) } }
+@keyframes caer { from { opacity: 0; transform: translateY(-40px) } }
+@keyframes destello { to { transform: translateX(100%) } }
+@keyframes brillo { from { background-position: 100% 0 } to { background-position: -50% 0 } }
+@keyframes flick { 0% { filter: brightness(1) } 50% { filter: brightness(1.06) } }
+@keyframes telonIzq { to { transform: translateX(-102%) } }
+@keyframes telonDer { to { transform: translateX(102%) } }
+@keyframes rompeIzq { 0% { transform: translate(12px, 12px) rotate(0) } 40% { transform: translate(12px, 12px) rotate(0) } }
+@keyframes rompeDer { 0% { transform: translate(-12px, 34px) rotate(0) } 40% { transform: translate(-12px, 34px) rotate(0) } }
+@keyframes encender { from { background: #5e4a2a; box-shadow: none } }
+@keyframes caerCartel { from { opacity: 0; transform: rotate(-4deg) translateY(-220px) } 70% { transform: rotate(-4deg) translateY(10px) } }
+@keyframes asomar { from { opacity: 0; transform: perspective(900px) rotateY(-60deg) scale(.7) } }
+@keyframes saltar { from { opacity: 0; transform: translateY(160px) scale(.3) } }
+@keyframes girar { from { transform: perspective(1200px) rotateY(80deg) } }
+@keyframes toque { 0%, 100% { transform: none } 20%, 60% { transform: rotate(-9deg) scale(1.12) } 40%, 80% { transform: rotate(9deg) scale(1.12) } }
+
+/* Sin efectos de cine: fuera grano, parpadeos y partículas */
+.sin-cine .scr { background-image: none }
+.sin-cine .cine { display: none }
+.sin-cine .bulb, .sin-cine .flick, .sin-cine .rayos { animation: none !important }
+
+/* Reducir movimiento: todo pasa a fundidos simples */
+.quieto *, .quieto *::before, .quieto *::after { animation-name: none !important; transition-duration: .15s !important }
+.quieto .velo, .quieto .hoja, .quieto .sube, .quieto .funde, .quieto .bocadillo, .quieto .banner-entra, .quieto .fundible { animation: aparecer .2s !important }

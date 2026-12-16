@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import type { Item } from './tipos'
+import { alDiaDe, cambioEstadoSerie, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
+import { AJUSTES, pasaAtajos, SIN_ATAJO } from './filtros'
+import { barajarPor, tamTitulo } from './formato'
+import { aTitulo } from './tmdb'
+
+const dia = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10)
+const serie = (x: Partial<Item> = {}): Item => ({
+  id: 'tv_1', tipo: 'tv', tmdbId: 1, titulo: 'S', tituloOriginal: '', sinopsis: '', poster: null, fondo: null, fecha: '2020-01-01', nota: 8, generos: ['Drama'], keywords: [],
+  director: null, creadores: [], reparto: [], trailerKey: null, edad: null, proveedores: [], duracion: null, duracionEpisodio: 45, estadoTmdb: 'Returning Series', proximoEpisodio: null, actualizadoEn: 0,
+  temporadas: [{ numero: 1, episodios: 8, año: 2020, fecha: '2020-01-01' }, { numero: 2, episodios: 8, año: 2021, fecha: dia(-5) }, { numero: 3, episodios: 8, año: null, fecha: dia(90) }],
+  estado: 'viendo', estadoSerie: 'viendo', origen: 'backlog', añadidaPor: 'f', añadidaEn: 0, notas: {}, temporadasPor: { f: [1], e: [1] }, temporadasVistas: [1], vistaPor: {}, vistaEn: null, valoraciones: {}, ...x,
+})
+const peli = (x: Partial<Item> = {}) => serie({ id: 'movie_1', tipo: 'movie', estadoSerie: null, estado: 'pendiente', duracion: 100, duracionEpisodio: null, temporadas: [], temporadasPor: {}, temporadasVistas: [], ...x })
+
+describe('series', () => {
+  it('avisa de la temporada nueva y no cuenta la que aún no ha salido', () => {
+    expect(temporadaNueva(serie())).toBe(2); expect(siguienteTemporada(serie())).toBe(2); expect(siguienteTemporada(serie({ temporadasVistas: [1, 2] }))).toBeNull()
+  })
+  it('todo lo emitido visto = al día; si ha acabado, toca valorar', () => {
+    expect(estadoPorTemporadas(serie(), { f: [1, 2] })).toEqual({ estadoSerie: 'al_dia', completa: false })
+    expect(estadoPorTemporadas(serie({ estadoTmdb: 'Ended' }), { f: [1, 2], e: [1, 2] }).completa).toBe(true)
+    expect(estadoPorTemporadas(serie(), { f: [1, 2], e: [1] }).estadoSerie).toBe('viendo')
+  })
+  it('abandonar va a Vistas y volver conserva las temporadas', () => {
+    const a = { ...serie(), ...cambioEstadoSerie(serie(), 'abandonada', ['f', 'e']) }
+    expect(a.estado).toBe('vista'); expect(a.temporadasVistas).toEqual([1])
+    const v = { ...a, ...cambioEstadoSerie(a, 'viendo', ['f', 'e']) }
+    expect(v.estado).toBe('viendo'); expect(v.temporadasVistas).toEqual([1]); expect(pestañaDe('al_dia')).toBe('viendo')
+  })
+})
+describe('visto por cada uno', () => {
+  const dos = ['f', 'e']
+  it('peli: vista por uno, verla juntos no lo olvida, y con los dos va a Vistas', () => {
+    const a = { ...peli(), ...cambioVistaPor(peli(), 'f', 4, [], dos, true) }
+    expect(a.estado).toBe('vista'); expect(Object.keys(a.vistaPor)).toEqual(['f'])
+    const j = { ...a, ...cambioVerJuntos(a) }
+    expect(j.estado).toBe('pendiente'); expect(j.vistaPor.f).toBeTruthy()
+    expect({ ...j, ...cambioVistaPor(j, 'e', null, [], dos, false) }.estado).toBe('vista')
+  })
+  it('en Pendientes sigue en Pendientes si solo la ha visto uno', () => {
+    expect({ ...peli(), ...cambioVistaPor(peli(), 'f', null, [], dos, false) }.estado).toBe('pendiente')
+  })
+  it('lo guardado antes cuenta como de los dos', () => {
+    const { temporadasPor: _, vistaPor: __, ...viejo } = serie()
+    expect(alDiaDe(viejo as Item, 'f', dos).temporadasPor).toEqual({ f: [1], e: [1] })
+  })
+})
+describe('swipe', () => {
+  const f = { ...SIN_ATAJO, durMaxPeli: 105, durMaxEpisodio: 30 }
+  it('filtra por tipo, duración y géneros', () => {
+    expect(pasaAtajos(peli(), 'movie', [f])).toBe(true); expect(pasaAtajos(peli(), 'tv', [f])).toBe(false)
+    expect(pasaAtajos(peli({ duracion: 130 }), 'ambos', [f])).toBe(false); expect(pasaAtajos(serie(), 'ambos', [f])).toBe(false)
+    expect(pasaAtajos(peli(), 'ambos', [{ ...SIN_ATAJO, generosOut: ['Drama'] }])).toBe(false)
+  })
+  it('combinar atajos exige cumplirlos todos', () => expect(pasaAtajos(peli({ nota: 6 }), 'ambos', [f, { ...SIN_ATAJO, notaMin: 7.5 }])).toBe(false))
+  it('lo visto y lo abandonado no entra', () => {
+    expect(pasaAtajos(peli({ estado: 'vista' }), 'ambos', [])).toBe(false)
+    expect(pasaAtajos(serie({ estado: 'vista', estadoSerie: 'abandonada' }), 'ambos', [])).toBe(false)
+  })
+  it('vienen los tres atajos', () => expect(AJUSTES.atajos).toHaveLength(3))
+})
+it('TMDB: especiales fuera, géneros combinados abiertos, tráiler en español', () => {
+  const t = aTitulo({ id: 9, name: 'X', genres: [{ id: 10765 }, { id: 18 }], seasons: [{ season_number: 0 }, { season_number: 1, episode_count: 6, air_date: '2022-02-02' }], videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'en', iso_639_1: 'en' }, { site: 'YouTube', type: 'Trailer', key: 'es', iso_639_1: 'es' }] } }, 'tv')
+  expect(t.temporadas.map(x => x.numero)).toEqual([1]); expect(t.generos).toEqual(['Ciencia ficción', 'Fantasía', 'Drama']); expect(t.trailerKey).toBe('es')
+})
+it('los títulos encogen antes de partir palabras', () => { expect(tamTitulo('La Última Bahía', 32, 222, 4)).toBe(32); expect(tamTitulo('Doce Campanadas', 32, 222, 4)).toBeLessThan(32) })
+it('el sorteo favorece al que más pesa sin repetir siempre', () => {
+  let a = 0; for (let k = 0; k < 2000; k++) if (barajarPor(['a', 'b'], x => x === 'a' ? 9 : 1)[0] === 'a') a++
+  expect(a).toBeGreaterThan(1700); expect(a).toBeLessThan(1900)
+})
