@@ -1,7 +1,7 @@
 # WatchTogether
 
 PWA para decidir entre dos qué ver. La cartelera muestra los títulos compartidos y los de tu lista personal, con una ficha por título.
-React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola en GitHub Pages al subir a `main`.
+React + Vite, Firebase (Auth y Firestore, plan gratuito) y TMDB. Se publica sola en GitHub Pages al subir a `master`.
 
 ## Puesta en marcha (una vez)
 
