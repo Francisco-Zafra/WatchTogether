@@ -3,7 +3,7 @@ import { intentar, leer, yo } from './almacen'
 import { nube } from './nube'
 import { barajar, barajarPor, estrenado } from './formato'
 import { pasaAtajos, pasaTitulo, SIN_ATAJO } from './filtros'
-import { vistaSolo } from './series'
+import { apartada, vistaSolo } from './series'
 import { vistosPersonales } from './lista'
 import { guardarItem, nuevoItem, verJuntos } from './acciones'
 import { descubrir, detalle, idDe, recomendaciones, type Resultado } from './tmdb'
@@ -52,7 +52,8 @@ export async function buscarSorpresas(n: number, tipo: TipoSesion, f: FiltrosAta
     if (f.some(x => (x.generosIn.length && !x.generosIn.some(g => r.generos.includes(g))) || x.generosOut.some(g => r.generos.includes(g)) || (x.notaMin !== null && r.nota < x.notaMin))) return
     bolsa.set(r.id, { ...r, parecidaA, veces: 1 })
   })
-  const gustan = (i: Item) => i.estadoSerie !== 'abandonada' && (i.estado !== 'vista' || Object.values(i.valoraciones).some(v => v >= 4))
+  // Lo de Herederos es para los niños: no dice nada de lo que os apetece a vosotros.
+  const gustan = (i: Item) => i.estado !== 'herederos' && i.estadoSerie !== 'abandonada' && (i.estado !== 'vista' || Object.values(i.valoraciones).some(v => v >= 4))
   // A lo vuestro solo se le miran los géneros: pedir un 8+ no quita de referencia una peli con un 7 que os encantó.
   const generos = f.map(x => ({ ...SIN_ATAJO, generosIn: x.generosIn, generosOut: x.generosOut }))
   const semillas = barajarPor(items.filter(i => tipos.includes(i.tipo) && gustan(i) && generos.every(x => pasaTitulo(i, x))), pesoSemilla).slice(0, SEMILLAS)
@@ -150,7 +151,7 @@ export async function aPendientes(s: Sorpresa, destino: Destino = 'compartida') 
   verJuntos(i, yo())
   return true
 }
-export const porRecuperar = (i: Item) => i.estado !== 'pendiente' && i.estado !== 'futuro' && vistaSolo(i) !== null && vistaSolo(i) !== yo()
+export const porRecuperar = (i: Item) => i.estado !== 'pendiente' && !apartada(i) && vistaSolo(i) !== null && vistaSolo(i) !== yo()
 
 // ---------- En solitario ----------
 /** Lo descartado a solas es de cada uno. Va bajo `avisos/{uid}`, la zona privada de las reglas. */

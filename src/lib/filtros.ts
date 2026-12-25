@@ -1,5 +1,5 @@
 import type { Ajustes, Atajo, Estado, FiltrosAtajo, Item, Tipo, TipoSesion, Titulo } from './tipos'
-import { avance, personasQueVieron, proximo, temporadaNueva, emitidas } from './series'
+import { apartada, avance, personasQueVieron, proximo, temporadaNueva, emitidas } from './series'
 import { durChip, duracion, estrenado, unir } from './formato'
 
 // ---------- Pantalla principal ----------
@@ -13,6 +13,7 @@ export const NOTAS = [6, 7, 7.5, 8]
 export const ESTADOS_POR_PESTAÑA: Record<Estado, [EstadoHoja, string][]> = {
   pendiente: [],
   futuro: [],
+  herederos: [],
   viendo: [['al_dia', 'Al día'], ['a_medias', 'A medias'], ['nueva', 'Nueva temporada']],
   vista: [['terminada', 'Terminada'], ['abandonada', 'Abandonada']],
 }
@@ -88,7 +89,7 @@ export function pasaTitulo(t: Titulo, f: FiltrosAtajo): boolean {
 export function pasaAtajos(i: Item, tipo: TipoSesion, filtros: FiltrosAtajo[]): boolean {
   if (i.personalDe) return false
   if (tipo !== 'ambos' && i.tipo !== tipo) return false
-  if (i.estado === 'vista' || i.estado === 'futuro' || !estrenado(i)) return false
+  if (i.estado === 'vista' || apartada(i) || !estrenado(i)) return false
   const a = i.tipo === 'tv' ? avance(i) : null
   return filtros.every(f => pasaTitulo(i, f) && (i.tipo === 'movie' || !f.estadosSerie.length || (a !== null && f.estadosSerie.includes(a))))
 }

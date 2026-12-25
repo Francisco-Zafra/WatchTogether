@@ -1,18 +1,18 @@
-import type { Destino, EstadoSerie, Item, Titulo } from './tipos'
+import type { Destino, EstadoSerie, Heredero, Item, Titulo } from './tipos'
 import { nube } from './nube'
 import { intentar, leer, yo } from './almacen'
 import { idDe } from './tmdb'
 import { combinarHistorial, idPersonal, listaPersonal, rutaItem } from './lista'
-import { alDiaDe, cambioAFuturo, cambioEstadoSerie, cambioParaUno, cambioTemporada, cambioVerJuntos, cambioVista, cambioVistaPor, quienValora } from './series'
+import { alDiaDe, apartada, cambioAFuturo, cambioAHerederos, cambioEstadoSerie, cambioParaUno, cambioTemporada, cambioVerJuntos, cambioVista, cambioVistaPor, quienValora } from './series'
 
 const todos = (i: Item) => i.personalDe ? [i.personalDe] : leer().usuarios.map(u => u.uid)
 const cambiar = (i: Item, p: object) => intentar(nube.actualizar(rutaItem(i), p as Record<string, unknown>))
 
-export function nuevoItem(t: Titulo, origen: Item['origen'], nota = '', destino: Destino = 'compartida'): Item {
+export function nuevoItem(t: Titulo, origen: Item['origen'], nota = '', destino: Destino = 'compartida', heredero: Heredero = 'indefinido'): Item {
   const ahora = Date.now()
   const id = idDe(t), personalDe = destino === 'personal' ? yo() : undefined
   return {
-    ...t, personalDe, id: personalDe ? idPersonal(id) : id, estado: destino === 'futuro' ? 'futuro' : 'pendiente', estadoSerie: t.tipo === 'tv' ? 'pendiente' : null, origen,
+    ...t, personalDe, id: personalDe ? idPersonal(id) : id, estado: destino === 'futuro' || destino === 'herederos' ? destino : 'pendiente', ...(destino === 'herederos' ? { heredero } : {}), estadoSerie: t.tipo === 'tv' ? 'pendiente' : null, origen,
     añadidaPor: yo(), añadidaEn: ahora, notas: nota.trim() ? { [yo()]: { texto: nota.trim(), fecha: ahora } } : {},
     temporadasPor: {}, temporadasVistas: [], vistaPor: {}, vistaEn: null, valoraciones: {},
   }
@@ -24,8 +24,8 @@ function datosItem(i: Item) {
 export function guardarItem(i: Item, rutaEnConflicto = i.personalDe ? `items/${idDe(i)}` : undefined) {
   return nube.editar(rutaItem(i), actual => actual ? null : datosItem(i), rutaEnConflicto)
 }
-export function añadir(t: Titulo, nota: string, destino: Destino = 'compartida') {
-  const i = nuevoItem(t, 'backlog', nota, destino)
+export function añadir(t: Titulo, nota: string, destino: Destino = 'compartida', heredero?: Heredero) {
+  const i = nuevoItem(t, 'backlog', nota, destino, heredero)
   return destino === 'personal' ? guardarItem(i) : guardarItem(i, `${listaPersonal(yo())}/${idDe(t)}`)
 }
 export const borrar = (i: Item) => intentar(nube.borrar(rutaItem(i)))
@@ -36,7 +36,7 @@ export function moverDeLista(i: Item) {
     const actual = alDiaDe({ ...datos, id } as Item, uid, cuenta)
     const { id: _, temporadasVistas: __, ...ficha } = actual
     return {
-      ...ficha, añadidaPor: uid, ...(ficha.estado === 'futuro' ? { estado: 'pendiente' } : {}),
+      ...ficha, añadidaPor: uid, ...(apartada(actual) ? { estado: 'pendiente' } : {}),
       ...(anterior ? combinarHistorial(actual, alDiaDe({ ...anterior, id } as Item, uid, [uid])) : {}),
     }
   })
@@ -81,5 +81,6 @@ export function marcarVista(t: Titulo | Item, nota: number | null, temporadas: n
   })
 }
 export const aFuturo = (i: Item) => cambiar(i, cambioAFuturo(i))
+export const aHerederos = (i: Item, heredero: Heredero) => cambiar(i, cambioAHerederos(i, heredero))
 export const verJuntos = (i: Item, añadidaPor?: string) => cambiar(i, cambioVerJuntos(i, añadidaPor))
 export const cerrarAviso = (id: string) => intentar(nube.poner(`avisos/${yo()}/cerrados/${id}`, { cerradoEn: Date.now() }))

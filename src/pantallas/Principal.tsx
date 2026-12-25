@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Estado, Item, Tipo } from '../lib/tipos'
+import type { Estado, Heredero, Item, Tipo } from '../lib/tipos'
 import { nombreDe, useApp, useUsuarios } from '../lib/almacen'
 import { cerrarAviso } from '../lib/acciones'
 import { abrir, irPestaña, useCapa, usePestaña } from '../lib/nav'
 import { chipsDe, ESTADOS_POR_PESTAÑA, DURACIONES, NOTAS, ORDENES, ordenar, pasaFiltros, SIN_FILTROS, TEMPS, type Filtros, type Orden } from '../lib/filtros'
-import { avisosDe, dejadaEn, emitidas, NOMBRE_ESTADO, personasQueVieron, proximo, temporadaNueva, vistasEmitidas, type Aviso } from '../lib/series'
+import { avisosDe, dejadaEn, emitidas, herederoDe, HEREDEROS, nombreHeredero, NOMBRE_ESTADO, personasQueVieron, proximo, temporadaNueva, vistasEmitidas, type Aviso } from '../lib/series'
 import { año, durChip, duracion, plano, unir } from '../lib/formato'
 import { Avatar, Chip, Fallo, Grupo, Hoja, HojaOpciones, navegarPestañas, Nota, Poster } from '../ui/base'
 import { Calendario, Cartas, Claqueta, Engranaje, Equis, Estrella, Filtro, Lupa, Mas, Ojo, Ordenar, Tele } from '../ui/iconos'
 import { css } from '../ui/css'
 
-const PESTAÑAS: [Estado, string][] = [['pendiente', 'Pendientes'], ['viendo', 'Viendo'], ['vista', 'Vistas'], ['futuro', 'A futuro']]
+const PESTAÑAS: [Estado, string][] = [['pendiente', 'Pendientes'], ['viendo', 'Viendo'], ['vista', 'Vistas'], ['futuro', 'A futuro'], ['herederos', 'Herederos']]
 const PESTAÑAS_PELI = PESTAÑAS.filter(([estado]) => estado !== 'viendo')
 
 export function Principal() {
@@ -46,7 +46,8 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
   const mios = useMemo(() => todos && q ? todos.filter(i => plano(i.titulo).includes(q) || plano(i.tituloOriginal).includes(q)) : todos, [todos, q])
   // Si lo que buscas está en otra pestaña, te lleva.
   useEffect(() => { if (q && mios?.length && !mios.some(i => i.estado === pestaña)) setPestaña(pestañas.find(([e]) => mios.some(i => i.estado === e))![0]) }, [q])
-  const enPestaña = useMemo(() => mios?.filter(i => i.estado === pestaña) ?? null, [mios, pestaña])
+  const [heredero, setHeredero] = useState<Heredero | null>(null), deEdad = pestaña === 'herederos' && !q ? heredero : null
+  const enPestaña = useMemo(() => mios?.filter(i => i.estado === pestaña && (!deEdad || herederoDe(i) === deEdad)) ?? null, [mios, pestaña, deEdad])
   const lista = useMemo(() => enPestaña && ordenar(q ? enPestaña : enPestaña.filter(i => pasaFiltros(i, filtros)), orden), [enPestaña, filtros, orden, q])
   const chips = chipsDe(filtros, nombreDe)
   const serie = tipo === 'tv', color = serie ? '224,182,90,.14' : '200,40,60,.16'
@@ -66,7 +67,7 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
               <button className="ib" aria-label="Ajustes" onClick={() => abrir({ p: 'ajustes' })}><Engranaje /></button>
             </div>
           </div>
-          <div role="tablist" className="fila" aria-label="Estado" onKeyDown={navegarPestañas} style={css(`display:flex;gap:${tipo === 'tv' ? 'clamp(9px,calc(22vw - 70px),26px)' : '26px'};margin:8px -20px 0;padding:0 20px;white-space:nowrap`)}>
+          <div role="tablist" className="fila" aria-label="Estado" onKeyDown={navegarPestañas} style={css(`display:flex;gap:${tipo === 'tv' ? 'clamp(9px,calc(22vw - 70px),26px)' : '26px'};margin:8px -20px 0;padding:0 20px;scroll-padding:0 20px;white-space:nowrap`)}>
             {pestañas.map(([e, n]) => (
               <button key={e} className={`tab tap${e === pestaña ? ' on' : ''}`} role="tab" aria-selected={e === pestaña} tabIndex={e === pestaña ? 0 : -1} style={css('flex:none')} onClick={ev => { setPestaña(e); ev.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>
                 {n}<small>{mios?.filter(i => i.estado === e).length ?? ''}</small>
@@ -77,6 +78,9 @@ function Lista({ tipo, visible }: { tipo: Tipo; visible: boolean }) {
         {sinRed && <p role="status" style={css("position:relative;z-index:2;margin:0;padding:8px 20px 0;font:500 12px 'Inter',sans-serif;color:#b5a893")}>Sin conexión · datos guardados</p>}
         <Avisos />
         {lista === null ? <Fantasmas /> : todos!.length === 0 ? <Vacio boton /> : <>
+          {pestaña === 'herederos' && !q && <div role="group" aria-label="Para qué edad" className="fila" style={css('position:relative;z-index:2;gap:8px;padding:14px 20px 6px;margin-bottom:-6px')}>
+            {([[null, 'Todas'], ...HEREDEROS] as [Heredero | null, string][]).map(([v, n]) => <Chip key={n} simple on={heredero === v} onClick={() => setHeredero(v)}>{n}<small>{todos!.filter(i => i.estado === 'herederos' && (!v || herederoDe(i) === v)).length}</small></Chip>)}
+          </div>}
           <div style={css('position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:14px 20px 0')}>
             {texto !== null ? <Buscador texto={texto} cambiar={setTexto} cerrar={() => setTexto(null)} /> : <div className="fila" style={css('flex:1;gap:8px;min-width:0;margin:-6px 0;padding:6px 0')}>
               <button className="chip" aria-label="Buscar en la lista" onClick={() => setTexto('')} style={css('padding:0 9px')}><Lupa t={16} /></button>
@@ -140,7 +144,7 @@ function Tarjeta({ i }: { i: Item }) {
     <button className="tile" onClick={() => abrir({ p: 'ficha', id: i.id })}>
       <Cartel i={i} apagada={dejada}>
         {n ? <span className="tag new">Nueva T{n}</span>
-          : <span className="tag" style={dejada ? css('background:rgba(244,236,220,.16);color:#ddd2bf') : undefined}>{i.estado === 'futuro' ? 'A futuro' : NOMBRE_ESTADO[i.estadoSerie!]}</span>}
+          : <span className="tag" style={dejada ? css('background:rgba(244,236,220,.16);color:#ddd2bf') : undefined}>{i.estado === 'futuro' ? 'A futuro' : i.estado === 'herederos' ? 'Herederos' : NOMBRE_ESTADO[i.estadoSerie!]}</span>}
       </Cartel>
       <div className="tmeta"><div className="tt" style={css('min-width:0')}>{i.titulo}</div>{av}</div>
       {total > 0 && <div style={css('display:flex;align-items:center;gap:10px;margin-top:-2px')}>
@@ -157,6 +161,7 @@ const Cartel = ({ i, children, apagada }: { i: Item; children: ReactNode; apagad
     <Poster t={i} w="100%" h="auto" estilo={`aspect-ratio:167/250;${apagada ? 'filter:grayscale(.7) brightness(.75)' : ''}`} />
     {i.estado === 'vista' && !apagada ? <Quien i={i} /> : <div style={css('position:absolute;left:8px;top:8px;display:flex;gap:5px')}>{i.nota > 0 && <Nota n={i.nota} />}{children}</div>}
     {i.personalDe && <span className="tag gold" style={css('position:absolute;left:8px;bottom:8px')}>Para mí</span>}
+    {i.estado === 'herederos' && <span className="tag gold" style={css('position:absolute;left:8px;bottom:8px')}>{nombreHeredero(i)}</span>}
   </div>
 )
 

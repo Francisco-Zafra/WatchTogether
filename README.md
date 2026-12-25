@@ -15,6 +15,8 @@ En el swipe en pareja, las cartas de la lista y las recomendaciones de TMDB se p
 
 **A futuro** es una lista de los dos para lo que queréis ver más adelante. Se elige al añadir o desde el estado de la ficha, no entra en el swipe y vuelve a Pendientes con **Pasar a Pendientes**.
 
+**Herederos** funciona igual, pero para lo que queréis ver con vuestros niños. Se divide en **Niño**, **Adolescente** e **Indef.** (sin decidir), y tampoco sirve de referencia para las recomendaciones.
+
 ## Desarrollo
 
 | Orden | Qué hace |

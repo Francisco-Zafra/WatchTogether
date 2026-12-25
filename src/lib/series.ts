@@ -1,4 +1,4 @@
-import type { Estado, EstadoSerie, EstadoSerieFiltro, Item, Titulo } from './tipos'
+import type { Estado, EstadoSerie, EstadoSerieFiltro, Heredero, Item, Titulo } from './tipos'
 import { aFecha, diaCorto, diaLargo, diasHasta, diaSemana } from './formato'
 
 /** Temporadas ya estrenadas, en orden. */
@@ -48,6 +48,12 @@ export function temporadaNueva(i: Item): number | null {
   return diasHasta(ultima.fecha!) >= -180 ? ultima.numero : null
 }
 
+/** Guardada fuera de Pendientes: ni entra en el swipe ni se recupera desde él. */
+export const apartada = (i: Item) => i.estado === 'futuro' || i.estado === 'herederos'
+export const HEREDEROS: [Heredero, string][] = [['niño', 'Niño'], ['adolescente', 'Adolescente'], ['indefinido', 'Indef.']]
+export const herederoDe = (i: Item): Heredero => i.heredero ?? 'indefinido'
+export const nombreHeredero = (i: Item) => HEREDEROS.find(([v]) => v === herederoDe(i))![1]
+
 export const pestañaDe = (e: EstadoSerie): Estado =>
   e === 'pendiente' ? 'pendiente' : e === 'terminada' || e === 'abandonada' ? 'vista' : 'viendo'
 
@@ -92,7 +98,7 @@ export function cambioVistaPor(i: Item, uid: string, nota: number | null, tempor
   const temporadasPor = { ...i.temporadasPor, [uid]: temporadas }, { estadoSerie, completa } = estadoPorTemporadas(i, temporadasPor)
   const vistaPor = { ...i.vistaPor }
   if (completa) participantes({ ...i, temporadasPor }).forEach(u => { vistaPor[u] ??= ahora })
-  if (!nueva && (i.estado === 'pendiente' || i.estado === 'futuro') && !todos.every(u => temporadasPor[u]?.length)) return { valoraciones, temporadasPor, vistaPor }
+  if (!nueva && (i.estado === 'pendiente' || apartada(i)) && !todos.every(u => temporadasPor[u]?.length)) return { valoraciones, temporadasPor, vistaPor }
   return { valoraciones, temporadasPor, vistaPor, ...(completa ? { estadoSerie: 'terminada', estado: 'vista', vistaEn: ahora } : { estadoSerie, estado: pestañaDe(estadoSerie) }) }
 }
 /** Vuelve a Pendientes sin olvidar quién la ha visto. Desde el swipe cuenta como una nueva adición. */
@@ -105,7 +111,7 @@ export const cambioVerJuntos = (i: Item, añadidaPor?: string): Partial<Item> =>
 /** Al dejar un título a uno solo, su estado sale de lo que haya visto esa persona. */
 export function cambioParaUno(i: Item, uid: string): Partial<Item> {
   if (i.estado === 'pendiente') return {}
-  if (i.estado === 'futuro') return { estado: 'pendiente' }
+  if (apartada(i)) return { estado: 'pendiente' }
   const vistaEn = i.vistaPor[uid] ?? null
   if (i.tipo === 'movie') return { estado: vistaEn ? 'vista' : 'pendiente', vistaEn }
   if (i.estadoSerie === 'terminada' && vistaEn) return { vistaEn }
@@ -114,6 +120,7 @@ export function cambioParaUno(i: Item, uid: string): Partial<Item> {
 }
 
 export const cambioAFuturo = (i: Item): Partial<Item> => ({ ...cambioVerJuntos(i), estado: 'futuro' })
+export const cambioAHerederos = (i: Item, heredero: Heredero): Partial<Item> => ({ ...cambioVerJuntos(i), estado: 'herederos', heredero })
 
 export function cambioEstadoSerie(i: Item, e: EstadoSerie, todos: string[]): Partial<Item> {
   const completa = e === 'al_dia' || e === 'terminada'

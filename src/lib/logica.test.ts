@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item } from './tipos'
-import { alDiaDe, cambioAFuturo, cambioEstadoSerie, cambioParaUno, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
+import { alDiaDe, cambioAFuturo, cambioAHerederos, cambioEstadoSerie, cambioParaUno, cambioVerJuntos, cambioVistaPor, estadoPorTemporadas, pestañaDe, siguienteTemporada, temporadaNueva } from './series'
 import { AJUSTES, pasaAtajos, pasaFiltros, SIN_ATAJO, SIN_FILTROS } from './filtros'
 import { barajarPor, datosVerdes, tamTitulo } from './formato'
 import { aTitulo } from './tmdb'
@@ -59,10 +59,10 @@ it('lo que no se ha estrenado no entra en el swipe hasta el día que sale', () =
   expect(datosVerdes({ fecha: dia(40), actualizadoEn: t })).toBe(true); expect(datosVerdes({ fecha: null, actualizadoEn: t })).toBe(true)
   expect(datosVerdes({ fecha: dia(-90), actualizadoEn: t })).toBe(false); expect(datosVerdes({ fecha: dia(-90), actualizadoEn: t - 100 * 86400_000 })).toBe(true)
 })
-it('A futuro no entra en el swipe y vuelve a Pendientes sin perder lo visto', () => {
+it.each([['futuro', cambioAFuturo], ['herederos', (i: Item) => cambioAHerederos(i, 'niño')]] as const)('%s no entra en el swipe y vuelve a Pendientes sin perder lo visto', (estado, cambio) => {
   for (const i of [peli({ vistaPor: { f: 1 } }), serie()]) {
-    const g = { ...i, ...cambioAFuturo(i) }
-    expect(g.estado).toBe('futuro'); expect(pasaAtajos(g, 'ambos', [])).toBe(false); expect(cambioParaUno(g, 'e').estado).toBe('pendiente')
+    const g = { ...i, ...cambio(i) }
+    expect(g.estado).toBe(estado); expect(g.heredero).toBe(estado === 'herederos' ? 'niño' : undefined); expect(pasaAtajos(g, 'ambos', [])).toBe(false); expect(cambioParaUno(g, 'e').estado).toBe('pendiente')
     const v = { ...g, ...cambioVerJuntos(g) }
     expect(v).toMatchObject({ estado: 'pendiente', vistaPor: i.vistaPor, temporadasPor: i.temporadasPor }); expect(pasaAtajos(v, 'ambos', [])).toBe(true)
   }

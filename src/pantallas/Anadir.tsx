@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Destino, Tipo, Titulo } from '../lib/tipos'
+import type { Destino, Heredero, Tipo, Titulo } from '../lib/tipos'
 import { avisar, useApp } from '../lib/almacen'
 import { añadir } from '../lib/acciones'
 import { cerrar } from '../lib/nav'
 import { idPersonal } from '../lib/lista'
 import { buscar, detalle, type Resultado } from '../lib/tmdb'
 import { año, duracion, nota as fNota, unir } from '../lib/formato'
-import { emitidas } from '../lib/series'
+import { emitidas, HEREDEROS } from '../lib/series'
 import { Chip, Fallo, Hoja, navegarPestañas, NOMBRE_TIPO, Poster } from '../ui/base'
 import { Entrada, Equis, Estrella, Lapiz, Lupa, Mas, Visto } from '../ui/iconos'
 import { css } from '../ui/css'
 
 const detalles = new Map<string, Promise<Titulo>>()
-interface Borrador { texto: string; filtro: Tipo | null; elegido: string | null; nota: string; destino: Destino }
-const SIN_TITULO = { elegido: null, nota: '', destino: 'compartida' } as const
+interface Borrador { texto: string; filtro: Tipo | null; elegido: string | null; nota: string; destino: Destino; heredero: Heredero }
+const SIN_TITULO = { elegido: null, nota: '', destino: 'compartida', heredero: 'indefinido' } as const
 const SIN_BORRADOR: Borrador = { texto: '', filtro: null, ...SIN_TITULO }
 function pedirDetalle(r: Resultado) {
   let p = detalles.get(r.id)
@@ -26,7 +26,7 @@ export function Anadir() {
   const [borrador, setBorrador] = useState<Borrador>(() => {
     try { return { ...SIN_BORRADOR, ...JSON.parse(sessionStorage.getItem(clave) ?? '{}') } } catch { return SIN_BORRADOR }
   })
-  const { texto, filtro, elegido, nota, destino } = borrador
+  const { texto, filtro, elegido, nota, destino, heredero } = borrador
   const [res, setRes] = useState<Resultado[] | null>(null), [estado, setEstado] = useState<'quieto' | 'buscando' | 'fallo'>('quieto')
   const campo = useRef<HTMLInputElement>(null)
   useEffect(() => { sessionStorage.setItem(clave, JSON.stringify(borrador)) }, [clave, borrador])
@@ -72,7 +72,7 @@ export function Anadir() {
               <div className="fantasma" style={css('width:56px;height:84px;border-radius:4px')} /><div className="fantasma" style={css('height:16px;flex:1;border-radius:4px')} />
             </div>))
           : lista?.length === 0 ? <Fallo texto="Sin resultados" />
-          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} nota={nota} destino={destino}
+          : lista?.map(r => <Fila key={r.id} r={r} abierto={elegido === r.id} nota={nota} destino={destino} heredero={heredero}
             elegir={() => setBorrador(b => b.elegido === r.id ? b : { ...b, ...SIN_TITULO, elegido: r.id })}
             editar={cambio => setBorrador(b => ({ ...b, ...cambio }))}
             acabar={() => setBorrador(b => b.elegido === r.id ? { ...b, ...SIN_TITULO } : b)} />)}
@@ -82,8 +82,8 @@ export function Anadir() {
 }
 
 const CIRCULO = 'border-radius:50%;display:grid;place-items:center;'
-function Fila({ r, abierto, nota, destino, elegir, editar, acabar }: {
-  r: Resultado; abierto: boolean; nota: string; destino: Destino; elegir: () => void; editar: (cambio: Partial<Pick<Borrador, 'nota' | 'destino'>>) => void; acabar: () => void
+function Fila({ r, abierto, nota, destino, heredero, elegir, editar, acabar }: {
+  r: Resultado; abierto: boolean; nota: string; destino: Destino; heredero: Heredero; elegir: () => void; editar: (cambio: Partial<Pick<Borrador, 'nota' | 'destino' | 'heredero'>>) => void; acabar: () => void
 }) {
   const items = useApp(e => e.items)
   const compartida = items?.some(i => i.id === r.id), personal = items?.some(i => i.id === idPersonal(r.id))
@@ -102,7 +102,7 @@ function Fila({ r, abierto, nota, destino, elegir, editar, acabar }: {
     if (ocupado || ya || !items) return
     setOcupado(true); setFallo(false)
     try {
-      if (!await añadir(await pedirDetalle(r), nota, destino)) avisar('Ya está en cartel')
+      if (!await añadir(await pedirDetalle(r), nota, destino, heredero)) avisar('Ya está en cartel')
       acabar()
     }
     catch { setFallo(true) } finally { setOcupado(false) }
@@ -126,11 +126,15 @@ function Fila({ r, abierto, nota, destino, elegir, editar, acabar }: {
       </div>
       {activo && (
         <form onSubmit={e => { e.preventDefault(); void guardar() }} style={css('padding:2px 0 0;display:flex;flex-direction:column;gap:8px')}>
-          <div role="group" aria-label="Lista" style={css('display:flex;gap:8px')}>
+          <div role="group" aria-label="Lista" style={css('display:flex;flex-wrap:wrap;gap:8px')}>
             <Chip simple on={destino === 'compartida'} onClick={() => editar({ destino: 'compartida' })}>Para los dos</Chip>
             <Chip simple on={destino === 'personal'} onClick={() => editar({ destino: 'personal' })}>Para mí</Chip>
             <Chip simple on={destino === 'futuro'} onClick={() => editar({ destino: 'futuro' })}>A futuro</Chip>
+            <Chip simple on={destino === 'herederos'} onClick={() => editar({ destino: 'herederos' })}>Herederos</Chip>
           </div>
+          {destino === 'herederos' && <div role="group" aria-label="Para qué edad" style={css('display:flex;flex-wrap:wrap;gap:8px')}>
+            {HEREDEROS.map(([v, n]) => <Chip key={v} simple on={heredero === v} onClick={() => editar({ heredero: v })}>{n}</Chip>)}
+          </div>}
           <label className="field" style={css('height:44px;padding:0 5px 0 14px;gap:8px')}>
             <span className="sr">Nota opcional</span><Lapiz t={16} g={1.8} />
             <input value={nota} maxLength={280} placeholder="Nota opcional" onChange={e => editar({ nota: e.target.value })} style={css('font-size:15px')} />

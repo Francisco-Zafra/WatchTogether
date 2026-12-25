@@ -1,7 +1,8 @@
 export type Tipo = 'movie' | 'tv'
-/** 'futuro': de los dos, guardada para más adelante. No entra en el swipe. */
-export type Estado = 'pendiente' | 'viendo' | 'vista' | 'futuro'
-export type Destino = 'compartida' | 'personal' | 'futuro'
+/** 'futuro' y 'herederos': de los dos, guardadas para más adelante o para verlas con los niños. No entran en el swipe. */
+export type Estado = 'pendiente' | 'viendo' | 'vista' | 'futuro' | 'herederos'
+export type Destino = 'compartida' | 'personal' | 'futuro' | 'herederos'
+export type Heredero = 'niño' | 'adolescente' | 'indefinido'
 export type EstadoSerie = 'pendiente' | 'viendo' | 'al_dia' | 'terminada' | 'abandonada'
 
 export interface Proveedor { nombre: string; tipo: 'suscripcion' | 'alquiler' | 'compra' }
@@ -34,6 +35,8 @@ export interface Item extends Titulo {
   personalDe?: string
   estado: Estado
   estadoSerie: EstadoSerie | null
+  /** Para qué edad es. Solo cuenta mientras está en Herederos. */
+  heredero?: Heredero
   origen: 'backlog' | 'sugerencia'
   añadidaPor: string
   añadidaEn: number
