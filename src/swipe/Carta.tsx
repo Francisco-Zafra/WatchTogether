@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import type { Item, Titulo } from '../lib/tipos'
 import type { Sorpresa } from '../lib/sesion'
 import { useUsuarios } from '../lib/almacen'
@@ -44,6 +45,18 @@ const DELANTE = postura(0, 0, 0), DETRAS = postura(16, -43, -2.5, .915), AL_FOND
 const VUELO = 320
 const HALOS: Record<Lado, string> = { der: '224,182,90,.32', izq: '200,40,60,.22', arriba: '255,244,220,.2' }, BORDES: Record<Lado, string> = { der: '224,182,90', izq: '255,120,120', arriba: '255,244,220' }
 const QUIETA = { id: '', x: 0, y: 0, suelta: true }
+const tope = (n: number) => Math.max(-1, Math.min(1, n / 110))
+/** Dónde va la carta y cuánto se enciende cada luz con el dedo en (x, y). */
+function mirar(x: number, y: number, puedeVer: boolean, vuela: Lado | null) {
+  const sube = puedeVer && -y > Math.abs(x), p = vuela ? { der: 1, izq: -1, arriba: 0 }[vuela] : sube ? 0 : tope(x)
+  const der = Math.max(0, p), izq = Math.max(0, -p), arriba = vuela === 'arriba' ? 1 : vuela || !sube ? 0 : tope(-y)
+  return {
+    sube, luces: { der, izq, arriba, velo: vuela ? 0 : izq * .6, halo: vuela ? 0 : der } as Record<Luz, number>,
+    transform: vuela === 'arriba' ? postura(x * .35, -760, 0) : vuela ? postura(p * 520, y - 30, p * 24) : postura(x * (sube ? .35 : 1), y * (sube ? 1 : .35), p * 8),
+  }
+}
+/** Lo que lleva `data-luz` cambia de opacidad con el arrastre. */
+type Luz = Lado | 'velo' | 'halo'
 
 /** `devuelta` cambia cuando se cancela "ya la he visto": la carta vuelve a la mesa. */
 export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false, cabecera }: {
@@ -52,13 +65,18 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
   const usuarios = useUsuarios(), c = cartas[pos]
   // Todo va atado a la carta: así, al irse, no vuelve al centro mientras llega el voto.
   const [arrastre, setD] = useState(QUIETA), [ida, setIda] = useState<{ id: string; lado: Lado } | null>(null), [girada, setGirada] = useState('')
-  const ini = useRef<{ x: number; y: number; t: number; k: number } | null>(null)
+  const ini = useRef<{ x: number; y: number; t: number; k: number; dx: number; dy: number; luces: HTMLElement[] } | null>(null), mesa = useRef<HTMLDivElement>(null)
   const d = arrastre.id === c.id ? arrastre : QUIETA, vuela = ida?.id === c.id ? ida.lado : null
-  const medida = solo ? CORTA : NORMAL, puedeVer = !!c.sorpresa, sube = puedeVer && -d.y > Math.abs(d.x)
-  const tope = (n: number) => Math.max(-1, Math.min(1, n / 110))
-  const p = vuela ? { der: 1, izq: -1, arriba: 0 }[vuela] : sube ? 0 : tope(d.x), luz = p > 0 ? p : 0, sombra = p < 0 ? -p : 0, alto = vuela === 'arriba' ? 1 : vuela || !sube ? 0 : tope(-d.y)
+  const medida = solo ? CORTA : NORMAL, puedeVer = !!c.sorpresa
+  const { luces, transform } = mirar(d.x, d.y, puedeVer, vuela), pasoLuz = d.suelta || vuela ? 'opacity .3s' : 'none'
   useEffect(() => { if (devuelta) { setIda(null); setD(QUIETA) } }, [devuelta])
-  const soltar = () => { ini.current = null; setD(QUIETA) }
+  const soltar = () => setD(QUIETA)
+  /** Fin del arrastre: React se pone al día de dónde ha quedado la carta antes de animarla. */
+  const dejar = () => {
+    const i = ini.current; ini.current = null
+    if (i) flushSync(() => setD({ id: c.id, x: i.dx, y: i.dy, suelta: false }))
+    return i
+  }
 
   const echar = (lado: Lado) => {
     if (vuela) return
@@ -69,7 +87,7 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
   const estilo = (n: number): CSSProperties => {
     if (n === 0) return {
       zIndex: 3, cursor: 'grab', touchAction: 'none',
-      transform: vuela === 'arriba' ? postura(d.x * .35, -760, 0) : vuela ? postura(p * 520, d.y - 30, p * 24) : postura(d.x * (sube ? .35 : 1), d.y * (sube ? 1 : .35), p * 8),
+      transform,
       transition: vuela ? `transform ${VUELO}ms ease-in` : d.suelta ? 'transform .25s cubic-bezier(.2,1.2,.4,1)' : 'none',
       willChange: 'transform',
     }
@@ -81,16 +99,18 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
   }
 
   return (
-    <Lienzo>
-      {solo ? (['izq', 'der', 'arriba'] as const).map(l => <div key={l} aria-hidden="true" style={{ ...css(`position:absolute;left:50%;top:380px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(${HALOS[l]}),rgba(0,0,0,0));transition:opacity .3s;will-change:opacity`), opacity: l === 'der' ? luz : l === 'izq' ? sombra : Math.max(.3, alto) }} />)
-      : <div aria-hidden="true" style={{ ...css('position:absolute;left:50%;top:360px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(224,182,90,.32),rgba(224,182,90,.08) 55%,rgba(224,182,90,0));transition:opacity .3s;will-change:opacity'), opacity: vuela ? .25 : .25 + luz * .75 - sombra * .25 }} />}
+    <div ref={mesa} className="capa"><Lienzo>
+      {/* El halo de siempre va pintado en el fondo; aparte, solo el que enciende el arrastre: son enormes y cada uno cuesta en cada fotograma. */}
+      <div aria-hidden="true" style={css(HALO + (solo ? `top:380px;background:radial-gradient(closest-side,rgba(255,244,220,.06),rgba(0,0,0,0))` : 'top:360px;background:radial-gradient(closest-side,rgba(224,182,90,.08),rgba(224,182,90,.02) 55%,rgba(224,182,90,0))'))} />
+      {solo ? (['izq', 'der', 'arriba'] as const).map(l => <div key={l} aria-hidden="true" data-luz={l} style={{ ...css(HALO + `top:380px;background:radial-gradient(closest-side,rgba(${HALOS[l]}),rgba(0,0,0,0));will-change:opacity`), transition: pasoLuz, opacity: luces[l] }} />)
+      : <div aria-hidden="true" data-luz="halo" style={{ ...css(HALO + 'top:360px;background:radial-gradient(closest-side,rgba(224,182,90,.26),rgba(224,182,90,.06) 55%,rgba(224,182,90,0));will-change:opacity'), transition: pasoLuz, opacity: luces.halo }} />}
       {cabecera ?? <header style={css('position:relative;z-index:6;padding:54px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:10px')}>
         <button className="ib" aria-label="Salir del swipe" onClick={cerrar} style={css('width:var(--toque);height:var(--toque);flex:none')}><Equis t={20} /></button>
         <Tira n={cartas.length} va={pos + 1} />
         <span key={toque} style={css(`display:flex;${toque ? 'animation:toque .7s' : ''}`)}>{usuarios.map((u, n) => <span key={u.uid} style={n ? css('margin-left:-8px;box-shadow:0 0 0 2px #0c0909;border-radius:50%') : undefined}><Avatar u={u} t={30} f={14} /></span>)}</span>
       </header>}
       {solo ? pos + 2 < cartas.length && <Dorso x={44} y={140} giro={-7} o={.6} /> : pos + 2 < cartas.length && <div aria-hidden="true" style={css('position:absolute;left:44px;top:140px;width:302px;height:500px;border-radius:22px;background:#2a1e1a;transform:rotate(-7deg);opacity:.7')} />}
-      {!solo && <div aria-hidden="true" style={{ ...css('position:absolute;inset:-60px;z-index:2;background:#050303;pointer-events:none;transition:opacity .3s;will-change:opacity'), opacity: vuela ? 0 : sombra * .6 }} />}
+      {!solo && <div aria-hidden="true" data-luz="velo" style={{ ...css('position:absolute;inset:-60px;z-index:2;background:#050303;pointer-events:none;will-change:opacity'), transition: pasoLuz, opacity: luces.velo }} />}
       {cartas.slice(pos, pos + 3).map((x, n) => ({ x, n })).reverse().map(({ x, n }) => (
         <div key={x.id} aria-hidden={n > 0} inert={n > 0} style={{ ...css('position:absolute;left:30px;top:124px;transform-origin:50% 120%'), ...estilo(n) }}
           onPointerDown={e => {
@@ -98,32 +118,38 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
             e.currentTarget.setPointerCapture(e.pointerId)
             // El lienzo puede estar escalado: el dedo va en píxeles reales.
             const k = e.currentTarget.offsetWidth ? e.currentTarget.getBoundingClientRect().width / e.currentTarget.offsetWidth : 1
-            ini.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, k }; setD({ id: x.id, x: 0, y: 0, suelta: false })
+            ini.current = { x: e.clientX, y: e.clientY, t: e.timeStamp, k, dx: 0, dy: 0, luces: [...mesa.current!.querySelectorAll<HTMLElement>('[data-luz]')] }; setD({ id: x.id, x: 0, y: 0, suelta: false })
           }}
-          onPointerMove={e => { const i = ini.current; if (i) setD({ id: x.id, x: (e.clientX - i.x) / i.k, y: (e.clientY - i.y) / i.k, suelta: false }) }}
-          onPointerUp={e => {
+          // Mientras hay dedo se escribe directo en el DOM: pasar por React en cada movimiento se come fotogramas.
+          onPointerMove={e => {
             const i = ini.current; if (!i) return
-            ini.current = null
-            const ms = Math.max(1, e.timeStamp - i.t), va = (n: number) => Math.abs(n) > 100 || (Math.abs(n / ms) > .6 && Math.abs(n) > 30)
-            if (va(sube ? d.y : d.x)) echar(sube ? 'arriba' : d.x > 0 ? 'der' : 'izq'); else soltar()
+            i.dx = (e.clientX - i.x) / i.k; i.dy = (e.clientY - i.y) / i.k
+            const m = mirar(i.dx, i.dy, puedeVer, null)
+            e.currentTarget.style.transform = m.transform
+            i.luces.forEach(l => { l.style.opacity = String(m.luces[l.dataset.luz as Luz]) })
           }}
-          onPointerCancel={soltar}>
-          <Aura sombra={SOMBRA} />
-          {n === 0 && <><Aura sombra={AURAS.der} o={luz} /><Aura sombra={AURAS.arriba} o={alto} />{solo && <Aura sombra={AURAS.izq} o={sombra} />}</>}
+          onPointerUp={e => {
+            const i = dejar(); if (!i) return
+            const { sube } = mirar(i.dx, i.dy, puedeVer, null), ms = Math.max(1, e.timeStamp - i.t), va = (n: number) => Math.abs(n) > 100 || (Math.abs(n / ms) > .6 && Math.abs(n) > 30)
+            if (va(sube ? i.dy : i.dx)) echar(sube ? 'arriba' : i.dx > 0 ? 'der' : 'izq'); else soltar()
+          }}
+          onPointerCancel={() => { dejar(); soltar() }}>
+          <div aria-hidden="true" style={css(BORDE + `box-shadow:${SOMBRA}`)} />
+          {n === 0 && <><Aura luz="der" o={luces.der} /><Aura luz="arriba" o={luces.arriba} />{solo && <Aura luz="izq" o={luces.izq} />}</>}
           {/* A solas el mazo está boca abajo: la carta se destapa al llegar arriba. */}
           <div key={solo && n ? 'dorso' : String(girada === x.id)} style={girada === x.id || (solo && !n && pos) ? css('animation:girar .28s ease-out') : undefined}>
             {solo && n ? <div style={css(REVES + `width:330px;height:${medida.h}px`)}><Dado t={70} g={1.4} /></div>
               : girada === x.id ? <Reverso c={x} m={medida} girar={setGirada} /> : <Cara c={x} m={medida} solo={solo} girar={setGirada} />}
           </div>
           {n === 0 && (solo ? <>
-            <Sello texto="A PENDIENTES" color="241,205,119" hex="#f1cd77" sitio="left:20px;top:26px" giro={-14} o={luz} peq />
-            <Sello texto="NO ME INTERESA" color="255,120,120" hex="#ff9b9b" sitio="right:18px;top:26px" giro={14} o={sombra} peq />
+            <Sello luz="der" texto="A PENDIENTES" color="241,205,119" hex="#f1cd77" sitio="left:20px;top:26px" giro={-14} o={luces.der} peq />
+            <Sello luz="izq" texto="NO ME INTERESA" color="255,120,120" hex="#ff9b9b" sitio="right:18px;top:26px" giro={14} o={luces.izq} peq />
           </> : <>
-            <Sello texto="¡ESTA!" color="241,205,119" hex="#f1cd77" sitio="left:22px;top:24px" giro={-14} o={luz} />
-            <Sello texto="PASO" color="221,210,191" hex="#ddd2bf" sitio="right:22px;top:24px" giro={14} o={sombra} />
+            <Sello luz="der" texto="¡ESTA!" color="241,205,119" hex="#f1cd77" sitio="left:22px;top:24px" giro={-14} o={luces.der} />
+            <Sello luz="izq" texto="PASO" color="221,210,191" hex="#ddd2bf" sitio="right:22px;top:24px" giro={14} o={luces.izq} />
           </>)}
           {n === 0 && puedeVer && <div style={css(`position:absolute;left:0;right:0;top:0;height:${medida.y - 70}px;display:flex;justify-content:center;align-items:flex-end;pointer-events:none`)}>
-            <Sello texto="YA LA HE VISTO" color="255,244,220" hex="#fff4dc" sitio="" giro={-4} o={alto} peq icono={<Ojo t={22} g={2.2} />} />
+            <Sello luz="arriba" texto="YA LA HE VISTO" color="255,244,220" hex="#fff4dc" sitio="" giro={-4} o={luces.arriba} peq icono={<Ojo t={22} g={2.2} />} />
           </div>}
         </div>
       ))}
@@ -153,21 +179,20 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
           <span className="ticket" style={css('width:104px;height:66px;color:#1a1208')}><Visto t={30} g={3} /></span>
         </button>
       </div>}
-    </Lienzo>
+    </Lienzo></div>
   )
 }
 // Sombras fijas a las que solo les cambia la opacidad: animar `filter` obliga al móvil a redibujar la carta entera en cada fotograma.
 const SOMBRA = '0 26px 60px rgba(0,0,0,.7)'
 const aura = (l: Lado) => `0 0 4px rgba(${BORDES[l]},${l === 'izq' ? .7 : .9}),0 0 52px rgba(${l === 'izq' ? '200,40,60' : BORDES[l]},${{ der: .5, izq: .22, arriba: .2 }[l]})`
 const AURAS: Record<Lado, string> = { der: aura('der'), izq: aura('izq'), arriba: aura('arriba') }
-const Aura = ({ sombra, o }: { sombra: string; o?: number }) => (
-  <div aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 22, pointerEvents: 'none', boxShadow: sombra, ...(o === undefined ? {} : { opacity: o, willChange: 'opacity' }) }} />
-)
+const BORDE = 'position:absolute;inset:0;border-radius:22px;pointer-events:none;', HALO = 'position:absolute;left:50%;width:700px;height:700px;margin:-350px 0 0 -350px;pointer-events:none;'
+const Aura = ({ luz, o }: { luz: Lado; o: number }) => <div aria-hidden="true" data-luz={luz} style={{ ...css(BORDE + `box-shadow:${AURAS[luz]};will-change:opacity`), opacity: o }} />
 const BOTON = 'display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:0;cursor:pointer', PIE = "font:600 11px 'Inter',sans-serif;color:#b5a893"
 const OJO = <span style={css('width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(244,236,220,.1);box-shadow:inset 0 0 0 1.5px rgba(244,236,220,.35);color:#fff4dc')}><Ojo t={26} g={1.9} /></span>
 
-const Sello = ({ texto, color, hex, sitio, giro, o, peq, icono }: { texto: string; color: string; hex: string; sitio: string; giro: number; o: number; peq?: boolean; icono?: ReactNode }) => (
-  <div aria-hidden="true" style={{ ...css(`${sitio && `position:absolute;${sitio};`}transform:rotate(${giro}deg);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:${peq ? 4 : 2}px 14px;border-radius:8px;box-shadow:inset 0 0 0 3px ${hex},0 0 18px rgba(${color},.6);background:rgba(${peq ? '16,34,46' : '12,9,9'},.45);color:${hex};pointer-events:none;will-change:opacity`), opacity: o }}>
+const Sello = ({ luz, texto, color, hex, sitio, giro, o, peq, icono }: { luz: Lado; texto: string; color: string; hex: string; sitio: string; giro: number; o: number; peq?: boolean; icono?: ReactNode }) => (
+  <div aria-hidden="true" data-luz={luz} style={{ ...css(`${sitio && `position:absolute;${sitio};`}transform:rotate(${giro}deg);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:${peq ? 4 : 2}px 14px;border-radius:8px;box-shadow:inset 0 0 0 3px ${hex},0 0 18px rgba(${color},.6);background:rgba(${peq ? '16,34,46' : '12,9,9'},.45);color:${hex};pointer-events:none;will-change:opacity`), opacity: o }}>
     <span className="deco" style={css(`font-size:${peq ? 26 : 32}px;color:${hex};text-shadow:0 0 12px rgba(${color},.7)`)}>{texto}</span>{icono}
   </div>
 )
