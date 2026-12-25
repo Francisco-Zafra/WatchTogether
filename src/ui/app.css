@@ -26,6 +26,8 @@ button:disabled { opacity: .45; cursor: default }
 .sinopsis { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; padding-bottom: 20px; -webkit-mask: linear-gradient(0deg, transparent, #000 24px); mask: linear-gradient(0deg, transparent, #000 24px) }
 .sinopsis::-webkit-scrollbar { display: none }
 .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block }
+/* El desenfoque de fondo se recalcula en cada fotograma al mover la carta. */
+.carta .tag { backdrop-filter: none; -webkit-backdrop-filter: none }
 .av { overflow: hidden }
 .av img { width: 100%; height: 100%; object-fit: cover; display: block }
 /* 44 px de zona táctil aunque el dibujo sea menor */

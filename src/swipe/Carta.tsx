@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Item, Titulo } from '../lib/tipos'
 import type { Sorpresa } from '../lib/sesion'
 import { useUsuarios } from '../lib/almacen'
@@ -13,7 +13,7 @@ import { css } from '../ui/css'
 export interface DatosCarta { id: string; t: Titulo; item?: Item; sorpresa?: Sorpresa }
 
 /** Un fotograma por carta. */
-export function Tira({ n, va }: { n: number; va: number }) {
+export const Tira = memo(function Tira({ n, va }: { n: number; va: number }) {
   const agujeros = <div style={css('display:flex;gap:5px;padding:0 4px')}>{[...Array(n).keys()].map(k => <span key={k} style={css('width:3px;height:3px;border-radius:1px;background:#0c0909')} />)}</div>
   return (
     <div role="progressbar" aria-label={`Carta ${va} de ${n}`} aria-valuenow={va} aria-valuemax={n} style={css('display:flex;flex-direction:column;gap:3px;padding:4px 6px;border-radius:4px;background:#2a201c')}>
@@ -22,7 +22,7 @@ export function Tira({ n, va }: { n: number; va: number }) {
       {agujeros}
     </div>
   )
-}
+})
 
 /** izq: no · der: sí · arriba: ya la he visto. */
 export type Lado = 'izq' | 'der' | 'arriba'
@@ -41,7 +41,7 @@ export const Dorso = ({ x, y, giro, o }: { x: number; y: number; giro: number; o
 /** Todas las posturas con la misma forma, para que el navegador pueda animar de una a otra. */
 const postura = (x: number, y: number, giro: number, escala = 1) => `translate(${x}px,${y}px) rotate(${giro}deg) scale(${escala})`
 const DELANTE = postura(0, 0, 0), DETRAS = postura(16, -43, -2.5, .915), AL_FONDO = postura(42, -40, -7, .915)
-const SOMBRA = 'drop-shadow(0 26px 30px rgba(0,0,0,.7))', VUELO = 320
+const VUELO = 320
 const HALOS: Record<Lado, string> = { der: '224,182,90,.32', izq: '200,40,60,.22', arriba: '255,244,220,.2' }, BORDES: Record<Lado, string> = { der: '224,182,90', izq: '255,120,120', arriba: '255,244,220' }
 const QUIETA = { id: '', x: 0, y: 0, suelta: true }
 
@@ -71,26 +71,26 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
       zIndex: 3, cursor: 'grab', touchAction: 'none',
       transform: vuela === 'arriba' ? postura(d.x * .35, -760, 0) : vuela ? postura(p * 520, d.y - 30, p * 24) : postura(d.x * (sube ? .35 : 1), d.y * (sube ? 1 : .35), p * 8),
       transition: vuela ? `transform ${VUELO}ms ease-in` : d.suelta ? 'transform .25s cubic-bezier(.2,1.2,.4,1)' : 'none',
-      filter: alto > .05 ? brillo('arriba', alto) : luz > .05 ? brillo('der', luz) : solo && sombra > .05 ? brillo('izq', sombra) : SOMBRA,
+      willChange: 'transform',
     }
     const puesto = vuela ? n - 1 : n
     return {
-      zIndex: 1, pointerEvents: 'none', filter: SOMBRA, transform: [DELANTE, DETRAS, AL_FONDO][puesto], opacity: [1, .85, 0][puesto],
+      zIndex: 1, pointerEvents: 'none', transform: [DELANTE, DETRAS, AL_FONDO][puesto], opacity: [1, .85, 0][puesto],
       transition: `transform ${VUELO}ms cubic-bezier(.3,.7,.3,1),opacity ${VUELO}ms`,
     }
   }
 
   return (
     <Lienzo>
-      {solo ? (['izq', 'der', 'arriba'] as const).map(l => <div key={l} aria-hidden="true" style={{ ...css(`position:absolute;left:50%;top:380px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(${HALOS[l]}),rgba(0,0,0,0));transition:opacity .3s`), opacity: l === 'der' ? luz : l === 'izq' ? sombra : Math.max(.3, alto) }} />)
-      : <div aria-hidden="true" style={{ ...css('position:absolute;left:50%;top:360px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(224,182,90,.32),rgba(224,182,90,.08) 55%,rgba(224,182,90,0));transition:opacity .3s'), opacity: vuela ? .25 : .25 + luz * .75 - sombra * .25 }} />}
+      {solo ? (['izq', 'der', 'arriba'] as const).map(l => <div key={l} aria-hidden="true" style={{ ...css(`position:absolute;left:50%;top:380px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(${HALOS[l]}),rgba(0,0,0,0));transition:opacity .3s;will-change:opacity`), opacity: l === 'der' ? luz : l === 'izq' ? sombra : Math.max(.3, alto) }} />)
+      : <div aria-hidden="true" style={{ ...css('position:absolute;left:50%;top:360px;width:700px;height:700px;margin:-350px 0 0 -350px;background:radial-gradient(closest-side,rgba(224,182,90,.32),rgba(224,182,90,.08) 55%,rgba(224,182,90,0));transition:opacity .3s;will-change:opacity'), opacity: vuela ? .25 : .25 + luz * .75 - sombra * .25 }} />}
       {cabecera ?? <header style={css('position:relative;z-index:6;padding:54px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:10px')}>
         <button className="ib" aria-label="Salir del swipe" onClick={cerrar} style={css('width:var(--toque);height:var(--toque);flex:none')}><Equis t={20} /></button>
         <Tira n={cartas.length} va={pos + 1} />
         <span key={toque} style={css(`display:flex;${toque ? 'animation:toque .7s' : ''}`)}>{usuarios.map((u, n) => <span key={u.uid} style={n ? css('margin-left:-8px;box-shadow:0 0 0 2px #0c0909;border-radius:50%') : undefined}><Avatar u={u} t={30} f={14} /></span>)}</span>
       </header>}
       {solo ? pos + 2 < cartas.length && <Dorso x={44} y={140} giro={-7} o={.6} /> : pos + 2 < cartas.length && <div aria-hidden="true" style={css('position:absolute;left:44px;top:140px;width:302px;height:500px;border-radius:22px;background:#2a1e1a;transform:rotate(-7deg);opacity:.7')} />}
-      {!solo && <div aria-hidden="true" style={{ ...css('position:absolute;inset:-60px;z-index:2;background:#050303;pointer-events:none;transition:opacity .3s'), opacity: vuela ? 0 : sombra * .6 }} />}
+      {!solo && <div aria-hidden="true" style={{ ...css('position:absolute;inset:-60px;z-index:2;background:#050303;pointer-events:none;transition:opacity .3s;will-change:opacity'), opacity: vuela ? 0 : sombra * .6 }} />}
       {cartas.slice(pos, pos + 3).map((x, n) => ({ x, n })).reverse().map(({ x, n }) => (
         <div key={x.id} aria-hidden={n > 0} inert={n > 0} style={{ ...css('position:absolute;left:30px;top:124px;transform-origin:50% 120%'), ...estilo(n) }}
           onPointerDown={e => {
@@ -108,10 +108,12 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
             if (va(sube ? d.y : d.x)) echar(sube ? 'arriba' : d.x > 0 ? 'der' : 'izq'); else soltar()
           }}
           onPointerCancel={soltar}>
+          <Aura sombra={SOMBRA} />
+          {n === 0 && <><Aura sombra={AURAS.der} o={luz} /><Aura sombra={AURAS.arriba} o={alto} />{solo && <Aura sombra={AURAS.izq} o={sombra} />}</>}
           {/* A solas el mazo está boca abajo: la carta se destapa al llegar arriba. */}
           <div key={solo && n ? 'dorso' : String(girada === x.id)} style={girada === x.id || (solo && !n && pos) ? css('animation:girar .28s ease-out') : undefined}>
             {solo && n ? <div style={css(REVES + `width:330px;height:${medida.h}px`)}><Dado t={70} g={1.4} /></div>
-              : girada === x.id ? <Reverso c={x} m={medida} volver={() => setGirada('')} /> : <Cara c={x} m={medida} solo={solo} girar={() => setGirada(x.id)} />}
+              : girada === x.id ? <Reverso c={x} m={medida} girar={setGirada} /> : <Cara c={x} m={medida} solo={solo} girar={setGirada} />}
           </div>
           {n === 0 && (solo ? <>
             <Sello texto="A PENDIENTES" color="241,205,119" hex="#f1cd77" sitio="left:20px;top:26px" giro={-14} o={luz} peq />
@@ -136,7 +138,7 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
           </button>
           <button aria-label="Ya la he visto" onClick={() => echar('arriba')} style={css(BOTON)}>{OJO}<span style={css(PIE)}>Ya la he visto</span></button>
           <button aria-label="A Pendientes" onClick={() => echar('der')} style={css(BOTON)}>
-            <span style={css('display:block;filter:drop-shadow(0 0 22px rgba(224,182,90,.5)) drop-shadow(0 8px 10px rgba(0,0,0,.6))')}><span className="ticket" style={css('width:92px;height:60px;color:#1a1208')}><Mas t={26} g={2.8} /></span></span><span style={css(PIE)}>A Pendientes</span>
+            <span style={css('display:block;border-radius:8px;box-shadow:0 0 44px rgba(224,182,90,.5),0 8px 20px rgba(0,0,0,.6)')}><span className="ticket" style={css('width:92px;height:60px;color:#1a1208')}><Mas t={26} g={2.8} /></span></span><span style={css(PIE)}>A Pendientes</span>
           </button>
         </div>
       ) :
@@ -147,30 +149,37 @@ export function Mesa({ cartas, pos, votar, toque = 0, devuelta = 0, solo = false
           <span style={css('position:absolute;inset:0;display:grid;place-items:center;color:#ddd2bf')}><Equis t={24} g={2.6} /></span>
         </button>
         {puedeVer && <button onClick={() => echar('arriba')} style={css(BOTON)}>{OJO}<span style={css(PIE)}>Ya la he visto</span></button>}
-        <button aria-label="¡Esta!" onClick={() => echar('der')} style={css('border:0;background:none;padding:0;cursor:pointer;filter:drop-shadow(0 0 22px rgba(224,182,90,.55)) drop-shadow(0 8px 10px rgba(0,0,0,.6))')}>
+        <button aria-label="¡Esta!" onClick={() => echar('der')} style={css('border:0;background:none;padding:0;cursor:pointer;border-radius:8px;box-shadow:0 0 44px rgba(224,182,90,.55),0 8px 20px rgba(0,0,0,.6)')}>
           <span className="ticket" style={css('width:104px;height:66px;color:#1a1208')}><Visto t={30} g={3} /></span>
         </button>
       </div>}
     </Lienzo>
   )
 }
-const brillo = (l: Lado, k: number) => `drop-shadow(0 0 2px rgba(${BORDES[l]},${(l === 'izq' ? .7 : .9) * k})) drop-shadow(0 0 26px rgba(${l === 'izq' ? '200,40,60' : BORDES[l]},${{ der: .5, izq: .22, arriba: .2 }[l] * k})) ${SOMBRA}`
+// Sombras fijas a las que solo les cambia la opacidad: animar `filter` obliga al móvil a redibujar la carta entera en cada fotograma.
+const SOMBRA = '0 26px 60px rgba(0,0,0,.7)'
+const aura = (l: Lado) => `0 0 4px rgba(${BORDES[l]},${l === 'izq' ? .7 : .9}),0 0 52px rgba(${l === 'izq' ? '200,40,60' : BORDES[l]},${{ der: .5, izq: .22, arriba: .2 }[l]})`
+const AURAS: Record<Lado, string> = { der: aura('der'), izq: aura('izq'), arriba: aura('arriba') }
+const Aura = ({ sombra, o }: { sombra: string; o?: number }) => (
+  <div aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 22, pointerEvents: 'none', boxShadow: sombra, ...(o === undefined ? {} : { opacity: o, willChange: 'opacity' }) }} />
+)
 const BOTON = 'display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:0;cursor:pointer', PIE = "font:600 11px 'Inter',sans-serif;color:#b5a893"
 const OJO = <span style={css('width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(244,236,220,.1);box-shadow:inset 0 0 0 1.5px rgba(244,236,220,.35);color:#fff4dc')}><Ojo t={26} g={1.9} /></span>
 
 const Sello = ({ texto, color, hex, sitio, giro, o, peq, icono }: { texto: string; color: string; hex: string; sitio: string; giro: number; o: number; peq?: boolean; icono?: ReactNode }) => (
-  <div aria-hidden="true" style={{ ...css(`${sitio && `position:absolute;${sitio};`}transform:rotate(${giro}deg);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:${peq ? 4 : 2}px 14px;border-radius:8px;box-shadow:inset 0 0 0 3px ${hex},0 0 18px rgba(${color},.6);background:rgba(${peq ? '16,34,46' : '12,9,9'},.45);color:${hex};pointer-events:none`), opacity: o }}>
+  <div aria-hidden="true" style={{ ...css(`${sitio && `position:absolute;${sitio};`}transform:rotate(${giro}deg);display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:${peq ? 4 : 2}px 14px;border-radius:8px;box-shadow:inset 0 0 0 3px ${hex},0 0 18px rgba(${color},.6);background:rgba(${peq ? '16,34,46' : '12,9,9'},.45);color:${hex};pointer-events:none;will-change:opacity`), opacity: o }}>
     <span className="deco" style={css(`font-size:${peq ? 26 : 32}px;color:${hex};text-shadow:0 0 12px rgba(${color},.7)`)}>{texto}</span>{icono}
   </div>
 )
 
-function Cara({ c: { t, item, sorpresa }, m, solo, girar }: { c: DatosCarta; m: Medida; solo: boolean; girar: () => void }) {
+/** Con memo: mientras se arrastra solo se mueve la carta, no se vuelve a montar lo de dentro. */
+const Cara = memo(function Cara({ c: { id, t, item, sorpresa }, m, solo, girar }: { c: DatosCarta; m: Medida; solo: boolean; girar: (id: string) => void }) {
   // En una sugerencia no se dice: delataría que el otro acaba de apuntar temporadas.
   const sigue = !sorpresa && item?.estadoSerie === 'viendo' ? siguienteJuntos(item) : null
   const temps = emitidas(t).length
   const datos: [string, ReactNode][] = [['AÑO', año(t.fecha)], t.tipo === 'movie' ? ['DURACIÓN', duracion(t.duracion)] : ['TEMPORADAS', temps || null], ['NOTA', t.nota > 0 && `★ ${nota(t.nota)}`], ['GÉNERO', t.generos[0]]]
   return (
-    <article aria-label={t.titulo} style={css(entrada(m) + 'background:#efe4cf')}>
+    <article className="carta" aria-label={t.titulo} style={css(entrada(m) + 'background:#efe4cf')}>
       <div style={css(`position:absolute;left:0;top:0;width:330px;height:${m.y}px;overflow:hidden;background:#120c0b`)}>
         <Poster t={t} w={330} h={m.y} r={0} grande />
         <div style={css('position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(180deg,rgba(12,9,9,0),rgba(12,9,9,.85))')} />
@@ -184,7 +193,7 @@ function Cara({ c: { t, item, sorpresa }, m, solo, girar }: { c: DatosCarta; m: 
       <div style={css(`position:absolute;left:22px;right:16px;top:${m.y + 14}px;bottom:16px;display:flex;flex-direction:column;justify-content:space-between`)}>
         <div style={css('display:flex;align-items:center;justify-content:space-between;gap:10px')}>
           <h2 className="deco" style={css(`margin:0;font-size:${tamTitulo(t.titulo, solo ? 30 : 34, 236, 2)}px;line-height:1.05;color:#2a1608;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden`)}>{t.titulo}</h2>
-          <button aria-label="Más información" onClick={girar} style={css('flex:none;width:44px;height:44px;border-radius:50%;border:0;background:none;color:#2a1608;display:grid;place-items:center;cursor:pointer')}><Info /></button>
+          <button aria-label="Más información" onClick={() => girar(id)} style={css('flex:none;width:44px;height:44px;border-radius:50%;border:0;background:none;color:#2a1608;display:grid;place-items:center;cursor:pointer')}><Info /></button>
         </div>
         <div style={css('display:flex;gap:22px')}>
           {datos.filter(x => x[1]).map(([k, v]) => (
@@ -197,16 +206,16 @@ function Cara({ c: { t, item, sorpresa }, m, solo, girar }: { c: DatosCarta; m: 
       </div>
     </article>
   )
-}
+})
 
-function Reverso({ c: { t, item, sorpresa }, m, volver }: { c: DatosCarta; m: Medida; volver: () => void }) {
+const Reverso = memo(function Reverso({ c: { t, item, sorpresa }, m, girar }: { c: DatosCarta; m: Medida; girar: (id: string) => void }) {
   const usuarios = useUsuarios(), notas = item ? usuarios.filter(u => item.notas[u.uid]) : []
   return (
     <article aria-label={`${t.titulo}, detalles`} style={css(entrada(m) + 'background:radial-gradient(120% 70% at 50% 0%,#3a1424,#1c0f12 60%);box-shadow:inset 0 0 0 1.5px rgba(224,182,90,.5)')}>
       <div style={css(`position:absolute;left:0;right:0;top:0;height:${m.y - 8}px;padding:22px 22px 0;display:flex;flex-direction:column;gap:16px;overflow:hidden`)}>
         <div style={css('flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px')}>
           <h2 className="deco" style={css(`margin:0;font-size:${tamTitulo(t.titulo, 28, 232, 2)}px;color:#f4ecdc`)}>{t.titulo}</h2>
-          <button aria-label="Volver al póster" onClick={volver} style={css('flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(244,236,220,.1);color:#f4ecdc;display:grid;place-items:center;cursor:pointer')}><Equis g={2.4} /></button>
+          <button aria-label="Volver al póster" onClick={() => girar('')} style={css('flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(244,236,220,.1);color:#f4ecdc;display:grid;place-items:center;cursor:pointer')}><Equis g={2.4} /></button>
         </div>
         {t.sinopsis && <p className="sinopsis" style={css("flex:0 1 auto;min-height:0;margin:0 0 -14px;font:400 15px/1.55 'Inter',sans-serif;color:#ddd2bf;text-wrap:pretty")}>{t.sinopsis}</p>}
         {t.reparto.length > 0 && <div style={css('flex:none;display:flex;flex-direction:column;gap:6px')}><span className="lbl" style={css('font-size:12px')}>Reparto</span><span style={css("font:500 14px/1.45 'Inter',sans-serif;color:#f4ecdc;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden")}>{t.reparto.slice(0, 3).map(r => r.nombre).join(', ')}</span></div>}
@@ -224,4 +233,4 @@ function Reverso({ c: { t, item, sorpresa }, m, volver }: { c: DatosCarta; m: Me
       </div>
     </article>
   )
-}
+})
