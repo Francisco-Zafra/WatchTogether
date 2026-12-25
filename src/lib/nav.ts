@@ -40,6 +40,8 @@ const capaDe = new Map<Pantalla, ReturnType<typeof abrirCapa>>()
 const claves = new WeakMap<Pantalla, number>()
 export const clavePantalla = (x: Pantalla) => claves.get(x)!
 export function abrir(x: Pantalla) {
+  // La sesión la puede haber abierto ya `Invitacion`: dos a la vez se pisan, y cerrar una la termina para los dos.
+  if (x.p === 'sesion' && pila.some(y => y.p === 'sesion' && y.id === x.id)) return
   pila = [...pila, x]
   const c = abrirCapa(() => { pila = pila.filter(y => y !== x); capaDe.delete(x); avisar() })
   capaDe.set(x, c); claves.set(x, c.clave)

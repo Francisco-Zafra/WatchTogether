@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import type { FiltrosAtajo, TipoSesion } from '../lib/tipos'
 import { avisar, useApp, useOtro } from '../lib/almacen'
-import { abrir, cerrar } from '../lib/nav'
+import { abrir } from '../lib/nav'
 import { resumenCorto, SIN_ATAJO } from '../lib/filtros'
 import { candidatas, CARTAS_RANDOM, crearSesion, filtrosDe, MAX_CARTAS, RANDOM } from '../lib/sesion'
 import { EditorFiltros } from '../pantallas/Ajustes'
@@ -12,7 +12,7 @@ import { css } from '../ui/css'
 const ABANICO = [[39, 17, -16, 3], [87, 9, -8, 4], [135, 0, 0, 5], [183, 9, 8, 4], [231, 17, 16, 3]]
 const vacio = (f: FiltrosAtajo) => JSON.stringify(f) === JSON.stringify(SIN_ATAJO)
 
-export function Config() {
+export function Config({ alCerrar }: { alCerrar: () => void }) {
   const ajustes = useApp(e => e.ajustes), items = useApp(e => e.items), otro = useOtro()
   const [tipo, setTipo] = useState<TipoSesion>('ambos')
   const [sel, setSel] = useState<string[]>(() => ajustes.atajos.filter(a => a.porDefecto).slice(0, 1).map(a => a.id))
@@ -27,7 +27,8 @@ export function Config() {
     setOcupado(true)
     try {
       const id = await crearSesion(tipo, sel, vacio(extra) ? null : extra)
-      if (id) { cerrar(); abrir({ p: 'sesion', id }) } else avisar('No hay cartas con esos filtros')
+      // Firestore enseña la sesión antes de confirmarla, así que puede estar ya abierta encima: aquí se cierra solo esta pantalla.
+      if (id) { alCerrar(); abrir({ p: 'sesion', id }) } else avisar('No hay cartas con esos filtros')
     } catch (e) { console.error(e); avisar('No se ha podido empezar') } finally { setOcupado(false) }
   }
   const Opcion = ({ v, n, children }: { v: TipoSesion; n: string; children: ReactNode }) => (
@@ -40,7 +41,7 @@ export function Config() {
         <header className="cab" style={css('position:relative;padding:58px 20px 0;display:flex;flex-direction:column;gap:6px')}>
           <div style={css('display:flex;justify-content:space-between;align-items:center')}>
             <span className="eyebrow">Sesión de swipe</span>
-            <button className="ib" aria-label="Cerrar" onClick={cerrar}><Equis t={20} /></button>
+            <button className="ib" aria-label="Cerrar" onClick={alCerrar}><Equis t={20} /></button>
           </div>
           <h1 className="deco" style={css('margin:0;font-size:36px;line-height:1.05;color:#f4ecdc')}>¿Qué echamos hoy?</h1>
         </header>

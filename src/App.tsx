@@ -22,7 +22,7 @@ function pintar(x: Pantalla): ReactNode {
     case 'perfil': return <Perfil />
     case 'atajos': return <Atajos />
     case 'atajo': return <EditarAtajo id={x.id} />
-    case 'swipe': return <Config />
+    case 'swipe': return <Config alCerrar={() => cerrarPantalla(x)} />
     case 'solo': return <Solo tipo={x.tipo} filtros={x.filtros} />
     case 'sesion': return <EnSesion id={x.id} alCerrar={() => cerrarPantalla(x)} />
   }
